@@ -9,13 +9,15 @@ Only administrators can use this page. Regular users cannot open it.
 
 ## Edit general settings
 
-1. Open the **Global Settings** page.
-2. Edit any value in the **System Parameters** table.
+1. Open the **Settings** page.
+2. Edit the fields in each section.
 3. Click **Save Changes**.
 
-Each row pairs a **Parameter Key** with its **Value**. Use **Add New Setting** to add a key that does not exist yet.
+![The general settings page with DVR, recording, performance, SMTP, and live view sections](/images/settings-general.png)
 
-Change only keys you understand. Wrong values can break recording.
+The page groups settings into sections. **DVR** names the server. **Recording** sets the segment length and how many days of video to keep — leave the age blank to keep everything. **Performance / connectivity** picks the VAAPI render node for hardware acceleration (choose **Autodetect**, or **None** to disable it), the list source, and the connectivity and stats toggles. **Updates** turns the version check on or off. **SMTP server configuration** provides the mailer for event notification emails. **Live view** picks the default video method for the camera grid.
+
+**Advanced** holds the raw key/value rows for settings without a typed control, plus **Add new setting** for keys that do not exist yet. Change only keys you understand. Wrong values can break recording.
 
 ## Manage storage locations
 
@@ -61,6 +63,31 @@ Restoring overwrites the current database. Reload the page after the restore fin
 The **Server status** card shows live host and `bc-server` health.
 
 You see **CPU usage**, **Memory**, the `bc-server` badge (**up** or **down**), and **System uptime**. Click **Refresh** to update the numbers.
+
+## Check the software version
+
+The **Software version** card compares your **Installed** release against the **Latest** published release. The badge reads **up to date**, **update available**, or **unknown** when the check cannot complete.
+
+The latest release is re-checked at most once every 24 hours. Click **Check now** to re-check immediately. When an update is available, update through your OS packages; the page does not install updates itself.
+
+If automatic checks are disabled (`G_DISABLE_VERSION_CHECK`), the card still answers on demand but notes that checks are off.
+
+## Set up a subdomain (DDNS)
+
+The **Subdomain (DDNS)** card points a Bluecherry subdomain at this server and keeps it updated when your public IP changes.
+It needs two things before it can do anything: the provider URL (`G_SUBDOMAIN_API_BASE_URL` in **Settings**) and an activated license.
+
+1. Type a **Subdomain** and click **Check** to see if it is available.
+2. Fill in **Email for certificates** (used for HTTPS certificate renewals).
+3. Enter **Server IPv4** and optionally **Server IPv6**, or click **Detect** to fill in your current public address.
+4. Check **Update IPv4 automatically** and/or **Update IPv6 automatically** to re-point the subdomain when your address changes.
+5. Click **Save subdomain**. Certificate renewal starts in the background.
+
+The card shows what is live now. Click **Run auto-update now** to push a changed address immediately, or **Remove** to delete the subdomain from the provider (this also turns both auto-update switches off).
+
+<Frame>
+  <img src="/images/ddns.png" alt="Subdomain DDNS card with a live subdomain, address fields, and auto-update switches" />
+</Frame>
 
 ## View logs
 

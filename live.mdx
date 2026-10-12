@@ -15,9 +15,21 @@ Each tile shows one camera. Hover over a tile to see its name and status.
 
 A green **LIVE** badge means the stream is playing. A red **OFFLINE** badge means the camera is not streaming.
 
+A tile with a red ring and a red **REC** badge means the camera is recording motion right now. The grid re-checks every few seconds.
+
+<Frame>
+  <img src="/images/live-active.png" alt="Live grid with a red ring and REC badge on the recording camera" />
+</Frame>
+
 If you see **No cameras available**, no cameras are assigned to your account. Ask your administrator to check your camera permissions.
 
 While the page loads, you see **Loading cameras...**.
+
+## Pick a video method
+
+Use the method dropdown in the toolbar to switch how tiles stream: **Low latency** (fastest, direct relay), **HLS** (compatible adaptive streaming), or **MJPEG** (simple frame relay).
+
+Your choice applies to your browser immediately. Administrators also save it as the default for everyone.
 
 ## Control a PTZ camera
 

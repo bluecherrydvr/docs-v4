@@ -1,11 +1,27 @@
 ---
 title: Changelog
-description: What is new in the Bluecherry DVR v4 web interface.
+description: What is new in Bluecherry DVR v4.
 ---
 
 ## Unreleased / v4.0 preview
 
-The v4 web interface replaces the legacy web UI. You log in at `/login` and manage your DVR from a new dashboard.
+The v4 web interface replaces the legacy web UI. You log in at `/login` and manage your DVR from a new dashboard. You manage your own profile at `/profile`, including your display name, email, and password.
+
+### Personal API keys
+
+You mint API keys for yourself on the profile page and use them from scripts and integrations.
+A key authenticates as you with your full permissions — stopping and starting recording, adjusting cameras, and everything else your account can do.
+Secrets are shown once and stored as hashes; each key tracks its last use and revokes instantly.
+
+### New dashboard shell
+
+You navigate with a collapsible grouped sidebar (Monitor, Manage, System), a sticky header with ⌘K command palette, and a preferences panel.
+
+- You press ⌘K to jump to any page from the palette.
+- You switch light, dark, and system theme modes, and pick from Default, Tangerine, Soft Pop, and Brutalist theme presets.
+- You switch sidebar styles (sidebar, inset, floating), collapse modes, page layouts, and navbar behavior, and your choices persist.
+- Devices and Users lists are sortable, searchable, filterable tables with row selection and pagination.
+- Row actions live in a labeled menu per row instead of icon-only buttons.
 
 ### Devices
 
@@ -13,15 +29,27 @@ You manage cameras on the **Device Management** page (`/devices`).
 
 - You add a camera with **Add Camera** and edit or delete cameras from the list.
 - You only see cameras you are allowed to access.
+- You type an address and click **Detect** to auto-fill ports, stream paths, substreams, and the camera name from the camera itself.
+- You find cameras on your LAN with **Discover cameras**, including manufacturer details and whether each camera is already added.
+- You check any camera's connection and ONVIF setup before saving.
+- You enable or disable a camera in one click from the row menu.
+- You open an IP camera's own web page from the row menu.
+- You fire a test motion event from the row menu.
+- You tune capture frame rate and resolution, image adjustments (brightness, contrast, saturation, hue, quality, audio), and live re-encoding from the **Video settings** dialog.
 - You tune motion detection per camera with a motion-map editor.
 - You set recording schedules per camera or for the whole system with **Global schedule**.
 - You configure PTZ settings and presets, manage drivers with **PTZ drivers**, and move PTZ cameras live.
+- You use substreams for live view to cut network load.
 
 ### Live
 
 You watch your cameras on the **Live View** page (`/live`).
 
 - You see a live grid of your cameras in the browser.
+- You switch tiles between low-latency, HLS, and MJPEG streaming from the toolbar.
+- You reshape the grid with presets, add or remove rows and columns, and pick cameras per cell.
+- You save, load, rename, and delete named layouts, and layouts carry over between the old and new UI.
+- Cameras that are recording motion right now get a red ring and a **REC** badge in the grid.
 
 ### Recordings
 
@@ -29,13 +57,23 @@ You find and play recordings on the **Recordings** page (`/media`).
 
 - You filter the recordings list to find what you need.
 - You play a recording in a dialog and download it with resumable downloads.
+- You download any non-MP4 recording as MP4 with **Download MP4**; H.264 converts losslessly in seconds.
+- You open any event to play its recording anchored at the event moment.
 
 ### Events
 
 You review motion and system events on the **Event Log** page (`/events`).
 
 - You filter the event list and open any event for detail.
+- You watch the event's recording right in the dialog, starting at the event time.
 - You add comments to events and view their tags.
+
+### Reports
+
+You watch live performance on the **Reports** page (`/reports`).
+
+- You see CPU, memory, and network charts plus per-camera frame rate and bitrate, refreshed every few seconds.
+- You need no stats password on a standard install: the API reaches bc-server over a local socket that trusts the service user, and only falls back to the configured TCP login for remote servers.
 
 ### Notifications
 
@@ -45,17 +83,21 @@ You set up alerts on the **Notifications** page (`/notifications`).
 - You test a rule with a test send before you rely on it.
 - You configure your mail server in the **Mail server** card and send a test email.
 - You create webhooks in the **Webhooks** card and test-fire them.
+- Motion and device-state mail is now sent by a Node sender; the PHP mailer is retired.
 
 ### Users
 
 You manage accounts on the **User Management** page (`/users`).
 
 - You create users with **Add User** and edit or delete them.
-- You grant access flags such as admin setup access per user.
+- You grant **Administrator Access** and **Archived Video** per user: admins configure the system, backup users review live plus events and recordings, and viewers watch live only. The sidebar, search, and page guards follow the same split, and the API enforces it.
+- You reset any user's password from the edit dialog; blank keeps the existing password.
+- You grant per-camera and per-PTZ access in the permission matrix.
+- You see who is online in **Active users** and kick sessions when needed.
 
 ### System
 
-You administer storage, backup, logs, and statistics on the **System** page (`/system`).
+You administer storage, backup, logs, statistics, subdomains, and updates on the **System** page (`/system`).
 
 - You add storage folders with **Add location** and check each path with **Check**.
 - You see disk usage, free space, and recording-time estimates per location.
@@ -63,5 +105,47 @@ You administer storage, backup, logs, and statistics on the **System** page (`/s
 - You prepare a database backup with **Prepare backup** and fetch it with **Download**.
 - You restore from a backup archive (`.tgz`) and confirm with **Confirm restore**.
 - You watch host CPU, memory, uptime, and `bc-server` status in the **Server status** card.
+- You compare your installed release against the latest release in the **Software version** card and re-check on demand.
+- You point a Bluecherry subdomain at your server in the **Subdomain (DDNS)** card, with availability checks, public-IP detection, and automatic updates.
 - You read server and web logs in the **Logs** card and grab a full bundle with **Download all**.
 - You count events grouped by year, month, day, or hour in the **Event statistics** card with **Run**.
+
+### Settings
+
+You edit general settings on the **Settings** page (`/settings`) with typed controls instead of a raw key/value table.
+
+- You name the DVR and record notes in the **DVR** section.
+- You pick the record segment length and retention in days in the **Recording** section.
+- You pick the VAAPI render node (with **Autodetect**), list source, and connectivity toggles in the **Performance / connectivity** section.
+- You configure the notification mailer in the **SMTP server configuration** section.
+- You pick the default camera-grid video method in the **Live view** section.
+- You still reach unmapped keys through the **Advanced** section, which keeps the raw editor as an escape hatch.
+
+### Licensing
+
+You run 4 primary streams free; substreams never count. You activate more on the **Licenses** page (`/licenses`), online with a key or offline with a request file and a license file.
+
+- You move a license between servers with the transfer checkbox; the old server drops to the free tier.
+- You release a server with **Deactivate**; already-running cameras keep recording and nothing is stopped for you.
+- Your installation identity is a key pair, not hardware, so rebuilding a container keeps your license as long as `/var/lib/bluecherry/license` survives on a volume.
+- Past your limit, adding or enabling cameras fails with a stream-limit message, and the recorder refuses to start further IP cameras.
+
+### Upgrade notes
+
+Upgrading removes the legacy PHP web UI entirely: no PHP, no Apache, and no `www/` directory ship anymore.
+
+- You open the same `https://your-server:7001` address as before, but it now serves the v4 dashboard instead of the legacy UI.
+- Your `:7001` bookmarks, HLS URLs, and mobile apps keep working; `/ajax/*` requests route to the v4 API's compatibility shim.
+- The temporary `:8080` address from the v4 preview is gone.
+- VAAPI autodetect and DDNS auto-update run as Node helpers now; DDNS updates run every 5 minutes from the system cron table.
+
+### Server engine
+
+- Recordings are written as fragmented MP4, so a crash or power cut leaves a playable file instead of a corrupt one.
+- Crash recovery now measures real recording durations; previously every interrupted recording was discarded.
+- The server exports per-camera frame and byte counters that power the live Reports charts.
+- The server exposes its API on a local socket that trusts the service user, so a standard install needs no stats password.
+- Fixed a server crash when TCP API auth looked up an account without a legacy password salt; those attempts now get a 401.
+- The server builds against FFmpeg 6.1 (const-correct format handling, modern init without the removed lock-manager API).
+- The server starts without a syslog daemon: when `/dev/log` is missing (containers), it logs to stderr instead of exiting, so supervisor and systemd still capture its output.
+- Fixed a server crash on camera rows with a missing driver; manual camera setup now writes the empty driver legacy uses, and upgrade `3000012` backfills existing rows.

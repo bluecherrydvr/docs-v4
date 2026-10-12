@@ -11,7 +11,12 @@ Only administrators can open this page. You need the admin flag on your own acco
 
 The table shows each account's **Username**, **Name**, **Email**, and **Role**.
 
-A **Role** of **Admin** means the account can change system setup and configuration. A **Role** of **User** means a regular account.
+**Role** shows one of three levels. **Admin** can change system setup and configuration.
+**Backup** can watch live video plus previous events and recordings, but cannot change settings.
+**Viewer** can only watch live video.
+
+The sidebar, search, and page guards follow the same rule: viewers land on **Live** and never see management pages, while backup users also keep **Events** and **Media**.
+The API enforces the same split, so bookmarked management URLs bounce back to **Live**.
 
 ## Add a user
 
@@ -19,7 +24,8 @@ A **Role** of **Admin** means the account can change system setup and configurat
 2. Fill in **Username**, **Email**, and **Full Name**.
 3. Enter a **Password**. New users require one.
 4. Select **Administrator Access** only if this person should configure the system.
-5. Click **Create User**.
+5. Select **Archived Video** if a non-admin should review previous events and recordings.
+6. Click **Create User**.
 
 Usernames need at least 3 characters. Passwords need at least 8 characters.
 
@@ -27,10 +33,10 @@ Usernames need at least 3 characters. Passwords need at least 8 characters.
 
 1. Click the edit icon next to the account.
 2. Update the details in the **Edit User** dialog.
-3. Leave **Password** blank to keep the existing password.
+3. Leave **Password** blank to keep the existing password, or enter a new one to reset it.
 4. Click **Update User**.
 
-Only an administrator can change the **Administrator Access** flag.
+Only an administrator can change the **Administrator Access** and **Archived Video** flags or reset a password.
 
 ## Delete a user
 
@@ -41,10 +47,48 @@ You cannot delete your own account. Deleted accounts lose access immediately.
 
 ## Camera access per user
 
-Camera and PTZ permissions are stored as per-user device lists. These lists use device IDs.
+Open the row menu (**⋯**) on an account and click **Camera permissions**.
+Each row is one camera with **View** and **PTZ** checkboxes.
+Unchecked cameras stay hidden from that user, and PTZ controls pan-tilt-zoom on cameras they can view.
+PTZ needs View on the same camera.
 
-There is no permission editor in the web UI yet. Contact your system administrator if a user should be blocked from specific cameras.
+![Camera permissions dialog](images/permissions.png)
 
 ## Active users
 
-The web UI does not show who is currently logged in. You cannot kick sessions from the UI.
+The **Active users** card below the user list shows who is signed in: account, IP address, client, and last activity.
+Click the kick icon to sign a session out immediately; the next request from that session lands on the login page.
+You cannot kick your own session.
+Idle entries expire after 5 minutes.
+
+![Active users list](images/users.png)
+
+## Your profile
+
+Open the user menu at the bottom of the sidebar and click **Account**, or press ⌘K and jump to **Profile**.
+The **Account details** card shows your username and role and lets you edit your display name and email.
+The **Change password** card needs your current password plus the new one twice.
+New passwords need at least 8 characters.
+If an administrator flagged your account for a password change, a banner says so until you change it.
+
+![Profile page](images/profile.png)
+
+## API keys
+
+The **API keys** card on your profile mints personal keys for scripts and integrations.
+Give the key a name, click **Create key**, and copy the secret — it is shown once and only its hash is stored.
+
+A key authenticates as you with your full permissions: starting and stopping recording, adjusting cameras, and anything else your account can do.
+Send it as a `Bearer` token in the `Authorization` header:
+
+```bash
+curl -H "Authorization: Bearer bcv4_..." \
+  -X PUT http://your-server:4000/api/v1/devices/3 \
+  -H "Content-Type: application/json" \
+  -d '{"enabled": false}'
+```
+
+Each key shows when it was created and last used.
+Revoke a key any time with the trash icon; scripts using it stop working immediately.
+
+![API keys card with one key](images/api-keys.png)

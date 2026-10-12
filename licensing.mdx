@@ -1,0 +1,57 @@
+---
+title: "Licenses"
+description: "Activate your server for more than 4 primary streams, online or offline."
+---
+
+Open **Licenses** in the sidebar to see your allowance and activate this server. You need an administrator account. Without a license you get the free tier: 4 primary streams. Substreams never count against the limit.
+
+![License status showing the free tier with 1 of 4 primary streams](/images/licenses.png)
+
+## Read your status
+
+**Current status** shows whether the server is **Licensed** or on the **Free tier**, how many primary streams are enabled out of your limit, the installation fingerprint, and the last four characters of the active key. If the stored license fails any check, the page lists each failure so you know what to fix.
+
+## Activate online
+
+Enter the key from your Bluecherry account in **License key** and select **Activate**. Keys look like `06686A-F228FC-33FB76-BA1CA5-8B61BF-V3`.
+
+If the key is already active on another installation, activation stops with a conflict message and offers a transfer checkbox. Select **Move this license here from the other installation** and activate again to move it. The old installation drops back to the free tier.
+
+Select **Deactivate** to release the license from this server. The identity stays so you can re-activate later, but the license file is removed immediately.
+
+## Activate offline
+
+For servers without internet access, use the **Offline activation** card:
+
+1. Select **Download request file (.bcreq)** and save the request.
+2. Upload it from any browser on the licensing portal.
+3. Import the license file (`.lic`) you get back with the file picker.
+
+The server verifies the file before storing it. A file issued for a different installation, or one that fails any check, is rejected and nothing changes.
+
+## Know what happens over the limit
+
+When more primary streams are enabled than your limit allows, the status card says you are over the limit. Adding or enabling another camera fails with a stream-limit message that links back to this page, and bc-server refuses to start further IP cameras. Cameras that are already recording keep recording; nothing already running is stopped for you.
+
+Local capture devices (V4L2 and similar) are never counted.
+
+## Keep your identity in Docker
+
+Your fingerprint derives from a key pair the server generates when you first activate or export an offline request, stored in `/var/lib/bluecherry/license`, not from hardware or container details. That makes licensing rebuild-safe, but only if the directory survives container replacement. Mount it as a volume:
+
+```yaml
+volumes:
+  - bluecherry-license:/var/lib/bluecherry/license
+```
+
+If you skip the volume, every recreate starts with a fresh identity and no stored license, so the server falls back to the free tier. If a license file is present but its identity is missing or unreadable, the status page reports an unreadable installation identity instead; re-activate to transfer the license to the new identity.
+
+Three settings control licensing. Set them as environment variables on the API container:
+
+| Setting | Default | Purpose |
+| --- | --- | --- |
+| `BC_LICENSE_DIR` | `/var/lib/bluecherry/license` | Installation identity and license file |
+| `BC_TRUSTED_ISSUERS` | `/etc/bluecherry/trusted-issuers.json` | Pinned issuer keys the install trusts |
+| `BC_LICENSE_PORTAL_URL` | _(unset)_ | License portal; unset disables online activation |
+
+When the portal URL is unset, the online activation form is disabled and offline activation is the only path.

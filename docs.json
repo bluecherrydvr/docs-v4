@@ -31,7 +31,9 @@
         "pages": [
           "users",
           "notifications",
-          "system"
+          "system",
+          "reports",
+          "licenses"
         ]
       },
       {

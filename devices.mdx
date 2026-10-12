@@ -22,10 +22,13 @@ Fill in these fields:
 - **RTSP Port**: the RTSP port (default `554`).
 - **RTSP Path**: the stream path, for example `/h264/ch1/main/av_stream`.
 - **Username** and **Password**: the camera's login credentials.
+- **Substream Path**: the low-resolution stream path, used for live view when enabled.
 - **Enable Device**: leave this checked to activate the camera.
 
 Active cameras count toward your license usage and can record and stream.
 Click **Create Device** to save.
+
+To fill the form in automatically, enter the **Host / IP** plus **Username** and **Password**, then click **Detect camera**. The dialog probes the camera over ONVIF and prefills the RTSP port, stream path, substream path, and a name from the camera's own model info.
 
 <Note>
 If the camera does not appear in live view, run **Check connection** on its row, then double-check the host, port, path, and credentials.
@@ -55,25 +58,42 @@ The page reports each leg as **OK**, an HTTP status code, or **F** when unreacha
 
 ## Edit a camera
 
-Click **Edit** on a camera row to open the **Edit Device** dialog.
+Open the row menu (**⋯**) on a camera and click **Edit** to open the **Edit Device** dialog.
 Update the connection details as needed.
+Check **Use substream for live view** to show the camera's low-resolution substream on the live grid instead of the main stream.
 Click **Update Device** to save.
 
 ## Enable or disable a camera
 
-You enable or disable a camera through the edit form.
-Click **Edit**, check or uncheck **Enable Device**, then click **Update Device**.
+Open the row menu (**⋯**) on a camera and click **Enable camera** or **Disable camera** to toggle it in one click.
+The **Status** pill updates in place and a banner confirms the change.
+You can also toggle **Enable Device** in the **Edit Device** dialog.
 Disabled cameras stop recording and streaming.
-There is no one-click toggle in the table yet.
+
+## Trigger a motion event
+
+Open the row menu (**⋯**) on a camera and click **Trigger motion event** to inject a manual motion event into the running server.
+Use it to test recording, notifications, and event handling without waving at the camera.
+If the camera is not streaming, the page reports that no trigger processor is registered.
+If the server is down, the page tells you the trigger could not be delivered.
+
+## Open the camera's web page
+
+Open the row menu (**⋯**) on an IP camera and click **Open in browser** to open the camera's own web interface (`http://<host>`) in a new tab.
+Local capture rows have no web page, so the item is hidden for them.
+
+<Frame>
+  <img src="/images/devices-row-actions.png" alt="Camera row menu with PTZ, schedule, motion, video, connection check, browser, trigger, toggle, edit, and delete items" />
+</Frame>
 
 ## Delete a camera
 
-Click **Delete** on a camera row.
+Open the row menu (**⋯**) on a camera and click **Delete**.
 Confirm the prompt to remove the camera permanently.
 
 ## Set up motion detection
 
-Click **Motion detection** on a camera row to open the motion dialog.
+Open the row menu (**⋯**) on a camera and click **Motion detection** to open the motion dialog.
 The dialog shows a sensitivity grid over the camera frame.
 Paint zones with one of six levels: **Off**, **Minimal**, **Low**, **Average**, **High**, or **Very high**.
 Click or drag across cells to paint them.
@@ -152,12 +172,35 @@ To save the current position, type a name into **Save position as...** and click
 To return to a saved position, pick it from the **Preset** list and click **Go**.
 Click **Delete preset** to remove the selected preset.
 
-## Features not available yet
+## Tune video settings
 
-These camera features are planned but not built:
+Click the sliders icon on a camera row to open **Video Settings**.
+The server applies every change to the live feed; re-encoding restarts the device stream.
 
-- Per-camera FPS and resolution tweaks.
-- Video adjustments (brightness, contrast, saturation, hue).
-- Re-encode settings.
-- Manual motion trigger.
-- A link that opens the camera's own web page.
+### Capture rate and resolution
+
+The **Capture** tab applies to local capture cards only.
+Pick a **Frame rate (FPS)** and a **Resolution** from the lists.
+The dialog shows the unused card capacity in points.
+Higher rates and full-width video consume more capacity, and the server rejects a raise that does not fit.
+Lowering a rate always works, even on an over-capacity card.
+
+![Video settings capture tab](images/video-capture.png)
+
+### Adjust the image
+
+The **Adjustments** tab holds sliders for **Brightness**, **Contrast**, **Saturation**, **Hue**, **Video quality**, and **Audio volume**.
+Image sliders apply to local capture cards; IP cameras show only the **Enable audio** toggle.
+Click **Reset to defaults** to return the sliders to 50 (100 for video quality), then **Save adjustments**.
+
+![Video settings adjustments tab](images/video-adjust.png)
+
+### Re-encode the live stream
+
+The **Re-encode** tab transcodes the live view to a smaller bitrate and frame size.
+Check **Re-encode live stream**, pick a **Bitrate** and a **Resolution**, and save.
+Re-encoding needs VAAPI hardware acceleration; the checkbox stays disabled when the server has none configured.
+Enabling substream live view on an IP camera overrides re-encoding — the camera substream is used instead.
+
+![Video settings re-encode tab](images/video-reencode.png)
+

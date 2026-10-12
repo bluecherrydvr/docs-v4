@@ -1,0 +1,28 @@
+---
+title: "Reports"
+description: "Live graphs of server load and per-camera frame rate and bitrate."
+---
+
+Open **Reports** in the sidebar to watch live performance graphs. The page polls every 5 seconds and keeps the last 5 minutes of samples. The graphs need an administrator account.
+
+![Live server and camera graphs](/images/reports.png)
+
+## Read the server graphs
+
+**CPU usage** shows system busy percent and the bc-server share, with load averages underneath. **Memory** shows system used percent with the bc-server resident size underneath. **Network** shows received and sent kilobytes per second across all interfaces.
+
+## Read the camera graphs
+
+**Camera frame rate** and **Camera bitrate** plot each reporting camera in its own color. The **Cameras** table lists the latest frames per second and video/audio bitrates per camera.
+
+Rates need two samples, so the first poll shows a warming-up note and the lines start on the second poll.
+Per-camera graphs need a v4 bc-server; against older servers those cards stay empty with an upgrade note while the server graphs keep working.
+
+## Know the current limits
+
+Samples live in the browser only. Reloading the page restarts the graphs, and there is no stored history or date-range picker yet.
+
+When the API runs on the same machine as bc-server, it talks to bc-server over a local socket with no password to configure.
+The socket trusts only processes running as the same user (or root), so your stats stay private without a second login.
+If bc-server runs on another machine, the API falls back to TCP and reads its bc-server login from the `BC_SERVER_STATS_USER` and `BC_SERVER_STATS_PASS` settings; that login must be a legacy-format bc-server user (accounts created in v4 cannot authenticate over TCP).
+The page shows an error instead of graphs when bc-server is unreachable or those credentials are wrong.
