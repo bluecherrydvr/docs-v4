@@ -92,7 +92,9 @@ This works in VLC, `ffmpeg`, and other players. The key honors the same camera r
 
 ## How your server is found
 
-The API announces itself on your local network as `_bluecherry._tcp`. Discovery does not cross routers or VLANs, and it does not leave a Docker bridge network. In those cases, add the server by address.
+The server announces itself on your local network as `_bluecherry._tcp`. Discovery does not cross routers or VLANs. In that case, add the server by address.
+
+In a [Docker install](/docker), a separate `discovery` service makes the announcement, because Docker's own networks do not carry it.
 
 | Setting | Meaning |
 | --- | --- |

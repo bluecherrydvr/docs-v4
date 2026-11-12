@@ -1,0 +1,129 @@
+---
+title: Install with Docker
+description: Run Bluecherry v4 with Docker Compose, with optional AI detection.
+---
+
+Docker Compose runs Bluecherry as a small set of services that are set up to find each other.
+
+| Service | What it does |
+| --- | --- |
+| `db` | The database. Only the `app` service talks to it. |
+| `app` | The recorder, the web API, and the web interface. |
+| `discovery` | Announces your server on your network so Home Assistant and the apps can find it. |
+| `ai` | Optional. Detects people, vehicles, and animals. |
+
+Your recordings, database, and server identity live on Docker volumes. Rebuilding or updating the images does not lose them.
+
+## Before you start
+
+You need Docker with the Compose plugin, and a copy of the Bluecherry source.
+
+## Start the server
+
+<Steps>
+  <Step title="Set two passwords">
+    Copy the example settings file and open the copy.
+
+    ```bash
+    cp docker/.env.example docker/.env
+    ```
+
+    Set `MYSQL_ROOT_PASSWORD` and `BC_DBPASS` to two long random values. You do not need to remember them.
+  </Step>
+  <Step title="Build and start">
+    ```bash
+    docker compose -f docker/docker-compose.yml up -d --build
+    ```
+
+    The first build compiles the recorder and takes several minutes.
+  </Step>
+  <Step title="Sign in">
+    Open `http://your-server:3100` and sign in as `Admin` with the password `bluecherry`. Change the password on your profile page straight away.
+  </Step>
+</Steps>
+
+## Ports
+
+| Port | Used for |
+| --- | --- |
+| 3100 | Web interface |
+| 4000 | Web API. Home Assistant and scripts connect here. |
+| 7002 | Live video (RTSP) |
+| 7003 | Live video (HLS) |
+
+If a port is already in use on your machine, change it in `docker/.env`:
+
+```bash
+BC_UI_PORT=3200
+BC_API_PORT=4100
+BC_RTSP_PORT=7102
+BC_HLS_PORT=7103
+```
+
+Clients such as Home Assistant ask the server which live video port to use, so they follow a changed port without extra setup.
+
+## Add AI detection
+
+Start the `ai` service along with the rest:
+
+```bash
+docker compose -f docker/docker-compose.yml --profile ai up -d --build
+```
+
+To keep it on across restarts, add `COMPOSE_PROFILES=ai` to `docker/.env`.
+
+When the service is running, an **AI** badge appears in the header of the web interface. Click it and choose **Choose cameras** to pick which cameras are analyzed. See [AI detection](/ai-detection).
+
+Detection runs on the CPU unless you pass an Intel GPU into the container. To use the GPU, uncomment the `devices` and `group_add` lines under the `ai` service in `docker/docker-compose.yml`. Set `group_add` to your host's `render` group ID:
+
+```bash
+getent group render
+```
+
+## How the services reach each other
+
+- The `app` service reaches the database by its service name, `db`. The database is not published to your network.
+- The `app` and `ai` services share one volume. The AI service puts its control socket there, and the web API writes the list of cameras to analyze there. No network port is involved.
+- The `ai` service connects to your cameras directly, so the container needs to reach them on your network.
+- The `discovery` service uses your host's network. Docker's own networks do not carry the announcements that discovery relies on, so the web API cannot announce itself from inside one.
+
+## Check that everything is running
+
+```bash
+docker compose -f docker/docker-compose.yml ps
+```
+
+`app` shows `healthy` once the web API answers. Then check each piece:
+
+| Check | Command | Expect |
+| --- | --- | --- |
+| Web API | `curl http://localhost:4000/health` | `{"status":"ok"}` |
+| Discovery | `docker compose -f docker/docker-compose.yml logs discovery` | A line starting `[mdns] advertising Bluecherry` |
+| AI | `docker compose -f docker/docker-compose.yml logs ai` | `status socket ready` |
+
+If discovery keeps logging `waiting for the API`, the web API is not reachable on the published port. Check `BC_API_PORT`.
+
+## Read the logs
+
+```bash
+docker compose -f docker/docker-compose.yml logs app
+docker compose -f docker/docker-compose.yml exec app tail -n 50 /var/log/bluecherry/bc-server.log
+docker compose -f docker/docker-compose.yml exec app tail -n 50 /var/log/bluecherry/webapi.log
+```
+
+## Update
+
+```bash
+git pull
+docker compose -f docker/docker-compose.yml up -d --build
+```
+
+Database upgrades run by themselves when the `app` service starts.
+
+## Remove everything
+
+This deletes your recordings and database.
+
+```bash
+docker compose -f docker/docker-compose.yml down -v
+```

@@ -15,6 +15,11 @@ The v4 web interface replaces the legacy web UI. You log in at `/login` and mana
 - You choose which cameras are analyzed, and how often, from **Choose cameras** on the AI badge. Changes apply at once.
 - See [AI detection](/ai-detection) for setup and limits.
 
+### Docker
+
+- Docker Compose now runs Bluecherry as separate services that find each other: database, server, network discovery, and optional AI detection. See [Install with Docker](/docker).
+- You change host ports in `docker/.env` instead of editing the Compose file.
+
 ### Home Assistant
 
 - A Home Assistant integration shows your cameras, detections, recorder events, recordings, and server health, and lets you automate on them. See [Home Assistant](/home-assistant).
