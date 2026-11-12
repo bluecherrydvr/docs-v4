@@ -12,6 +12,7 @@ The v4 web interface replaces the legacy web UI. You log in at `/login` and mana
 - The optional `bluecherry-ai` service detects people, vehicles, and animals on camera substreams, about 5 times a second per camera. It runs apart from the recorder, so a detection problem never costs you footage.
 - An **AI** badge in the header shows whether detection keeps up, which accelerator it uses, and each camera's rate. The badge stays hidden when the service is not installed.
 - Detections are stored as sightings — one entry per camera and label while it stays in view — and you read them from `GET /api/v1/ai/detections`.
+- You choose which cameras are analyzed, and how often, from **Choose cameras** on the AI badge. Changes apply at once.
 - See [AI detection](/ai-detection) for setup and limits.
 
 ### Event stream
@@ -55,6 +56,8 @@ You navigate with a collapsible grouped sidebar (Monitor, Manage, System), a sti
 - Row actions live in a labeled menu per row instead of icon-only buttons.
 
 ### Devices
+
+Adding a camera with the same name or the same address and stream path as an existing one now tells you so instead of failing with a server error.
 
 You manage cameras on the **Device Management** page (`/devices`).
 

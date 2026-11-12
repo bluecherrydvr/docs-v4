@@ -38,26 +38,49 @@ On the CPU, one inference takes about 40 ms on a 12-thread processor. That is en
 
 Build the service from the `bluecherry-ai` directory of the source tree with OpenVINO installed, and fetch the model once with `models/download.sh`.
 
-Give each camera's device ID and substream URL with `-i`. Repeat `-i` for more cameras.
+Start it with the camera list file the web API maintains:
 
 ```bash
 bluecherry-ai \
   -m models/yolox-tiny/yolox_tiny.xml \
-  -i 3=rtsp://192.168.1.50/sub \
-  -i 4=rtsp://192.168.1.51/sub
+  -c /var/lib/bluecherry/ai/cameras.conf
 ```
+
+Run the service as the same user as the web API. You do not edit the list file: you choose cameras in the web interface, and the API rewrites the file and tells the service to reload.
 
 | Option | Meaning |
 | --- | --- |
-| `-i ID=URL` | Camera to analyze: device ID and substream URL |
-| `-f FPS` | Checks per second per camera (default 5) |
+| `-c FILE` | Camera list file maintained by the web API |
 | `-d DEVICE` | `auto` (GPU, else CPU), `GPU`, `NPU`, or `CPU` |
 | `-m XML` | Model file |
 | `-u PATH` | Status socket (default `/var/run/bluecherry/bluecherry-ai.sock`) |
-
-Run the service as the same user as the web API. The API finds the socket on its own and starts storing detections within a second.
+| `-i ID=URL` | For testing: analyze one stream without the web API. Not combined with `-c`. |
 
 If a camera drops, the service reconnects by itself, waiting from 1 second up to 30 seconds between tries.
+
+## Choose which cameras are analyzed
+
+You need to be an administrator.
+
+<Steps>
+  <Step title="Open the camera list">
+    Click the **AI** badge in the header, then **Choose cameras**.
+  </Step>
+  <Step title="Turn cameras on">
+    Check each camera you want analyzed. The change applies at once; other cameras keep running undisturbed.
+  </Step>
+  <Step title="Set how often each is checked">
+    Pick a rate from 1 to 10 checks per second. The default is 5.
+  </Step>
+</Steps>
+
+Each camera shows which stream detection reads. A camera with a substream uses it. A camera without one uses the main stream, which costs more CPU.
+
+A camera you disable or delete on the **Devices** page stops being analyzed within 15 seconds. MJPEG and analog cameras cannot be analyzed.
+
+If the service is stopped when you change the list, the change is saved and applies when the service starts.
+
+If the badge turns amber, lower the rate or analyze fewer cameras.
 
 ## Check detection status
 
