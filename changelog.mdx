@@ -14,6 +14,7 @@ The v4 web interface replaces the legacy web UI. You log in at `/login` and mana
 - Detections are stored as sightings — one entry per camera and label while it stays in view — and you read them from `GET /api/v1/ai/detections`.
 - You choose which cameras are analyzed, and how often, from **Choose cameras** on the AI badge. Changes apply at once.
 - A **Detections** page lists sightings with camera and type filters, and plays the recording from the moment a sighting starts.
+- On a camera with a **Trigger** schedule, a detection now starts a recording and fires your notification rules and webhooks.
 - See [AI detection](/ai-detection) for setup and limits.
 
 ### Docker
@@ -21,6 +22,10 @@ The v4 web interface replaces the legacy web UI. You log in at `/login` and mana
 - Docker Compose now runs Bluecherry as separate services that find each other: database, server, network discovery, and optional AI detection. See [Install with Docker](/docker).
 - You change host ports in `docker/.env` instead of editing the Compose file.
 - The images are built on Ubuntu 24.04 LTS.
+- The server reports its version in Docker installs, and `docker/.env` can point at published images instead of a local build.
+- Administrators get a **Storage** warning in the header when a full disk keeps less than a day of recordings. The server no longer deletes a recording that is still being written.
+- Low latency live view is noticeably sharper.
+- Playback links from the API are correct behind a reverse proxy. Set `BC_PUBLIC_URL` if your proxy does not pass the original host.
 - Live view in the web interface follows the ports you set in `docker/.env`. Before, it only worked on the default ports.
 
 ### Home Assistant
@@ -52,6 +57,7 @@ The v4 web interface replaces the legacy web UI. You log in at `/login` and mana
 
 - The interactive API reference at `/api-docs` is off on installed servers. Set `BC_API_DOCS=1` for the web API service to turn it on.
 - `BC_API_BIND` limits which address the web API listens on.
+- Signing in through the web interface's own port recorded every user as coming from the server itself. A client could also send a forged address to avoid the lockout after repeated wrong passwords. Both fixed.
 - The web interface no longer loads a video player script from a public CDN. Low latency live view now works on networks without internet access.
 
 ### Upgrade notes

@@ -76,6 +76,9 @@ Set these in the `environment` section of the `app` service in `docker/docker-co
 | --- | --- |
 | `BC_API_DOCS=1` | Serve the interactive API reference at `/api-docs` on the web API port. Off by default. |
 | `BC_AI_RETENTION_DAYS` | How long detections are kept. Default 30. |
+| `BC_AI_TRIGGER=0` | Stop AI detections from starting recordings on cameras whose schedule is Trigger. On by default. Set it in `docker/.env`. |
+| `BC_PUBLIC_URL` | The address people reach the server on, such as `https://cameras.example.com`. Only needed behind your own reverse proxy when playback links point at the wrong address. Set it in `docker/.env`. |
+| `BC_IMAGE`, `BC_AI_IMAGE` | Use published images instead of building from source. Set them in `docker/.env`. |
 
 ## Add AI detection
 
@@ -128,12 +131,42 @@ docker compose -f docker/docker-compose.yml exec app tail -n 50 /var/log/blueche
 
 ## Update
 
-```bash
-git pull
-docker compose -f docker/docker-compose.yml up -d --build
-```
+Your cameras, settings, license, and recordings live in Docker volumes. Updating replaces the program and leaves the volumes alone.
+
+<Steps>
+  <Step title="Back up the database">
+    ```bash
+    docker compose -f docker/docker-compose.yml exec db \
+      sh -c 'mariadb-dump -uroot -p"$MARIADB_ROOT_PASSWORD" --all-databases' > bluecherry-backup.sql
+    ```
+  </Step>
+  <Step title="Get the new version and restart">
+    ```bash
+    git pull
+    docker compose -f docker/docker-compose.yml up -d --build
+    ```
+
+    Building takes 10 to 20 minutes the first time. Recording stops only while the `app` service restarts, usually under a minute.
+  </Step>
+  <Step title="Check the version">
+    Open **System** in the web interface. The version shown there matches the release you pulled.
+  </Step>
+</Steps>
 
 Database upgrades run by themselves when the `app` service starts.
+
+Never add `-v` to `docker compose down` during an update. That flag deletes the volumes, and with them your recordings and settings.
+
+## Storage
+
+The server deletes the oldest finished recordings when the recordings disk passes 95% full, and stops when it is back under 90%. It never deletes a recording that is still being written.
+
+Administrators see a **Storage** warning in the header when the disk is at its limit and either:
+
+- less than a day of recordings is kept, or
+- there are no finished recordings left to delete, which means other files are filling the disk.
+
+Docker images and build cache count toward the same disk when they share it with the recordings volume. After an update you can reclaim that space with `docker builder prune` and `docker image prune`.
 
 ## Remove everything
 

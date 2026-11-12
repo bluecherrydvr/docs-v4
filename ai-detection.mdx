@@ -137,6 +137,16 @@ Sightings are kept for 30 days.
 
 `GET /api/v1/ai/status` returns what the badge shows and is open to every signed-in user.
 
+## Record and get notified when something is detected
+
+Set a camera's recording schedule to **Trigger** and turn on analysis for it. From then on:
+
+- A detection starts a recording, which lasts as long as the person, vehicle, or animal stays in view.
+- The event is typed after what was seen, so it appears in **Events** as a person, vehicle, or animal event.
+- Your notification rules and webhooks fire for it like for any other event.
+
+Cameras on a continuous or motion schedule keep recording as before; detections are listed for them but do not start recordings. To turn this behaviour off, set `BC_AI_TRIGGER=0` for the web API.
+
 ## Known limits
 
 - Small or distant objects are missed more often. The current model looks at a 416-pixel-wide picture, so a car far down a road at night may not register.
