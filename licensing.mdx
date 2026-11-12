@@ -9,7 +9,13 @@ Open **Licenses** in the sidebar to see your allowance and activate this server.
 
 ## Read your status
 
-**Current status** shows whether the server is **Licensed** or on the **Free tier**, how many primary streams are enabled out of your limit, the installation fingerprint, and the last four characters of the active key. If the stored license fails any check, the page lists each failure so you know what to fix.
+**Current status** shows whether the server is **Licensed** or on the **Free tier**, how many primary streams are enabled out of your limit, the installation fingerprint, and the last four characters of the active key. A rejected license lists each failing check so you know what to fix; a license with warnings still records and lists them separately.
+
+## Grace period
+
+If the license file goes missing or gets damaged after a verified install, the server keeps your last verified limit for 30 days instead of dropping to the free tier. The same 30-day grace applies when you upgrade the server past what your license covers. A banner on this page names the reason and counts down the days left; fix the underlying problem — restore or re-import the file, or sort out the upgrade — before it runs out.
+
+A file that fails signature or installation checks gets no grace: that means tampering or the wrong box, and the server drops to the free tier at once. If the stored file is unreadable and there is no verified limit to fall back on, the page says so and the server runs the free tier until you re-import.
 
 ## Activate online
 

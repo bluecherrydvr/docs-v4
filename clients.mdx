@@ -1,0 +1,65 @@
+---
+title: "Mobile and desktop clients"
+description: "Connect the Bluecherry mobile and desktop apps to your v4 server."
+---
+
+Your existing Bluecherry apps keep working against a v4 server. Point them at the server the same way you always have — the server answers the same login, device, event, and media requests the old PHP server did.
+
+## How clients detect a v4 server
+
+Log in with your normal username and password. The login response includes two fields that identify the server:
+
+- `server_version`: `"4"` on v4 servers
+- `api`: `"v4"` on v4 servers
+
+Clients use these fields to pick the right API. If they are missing, the client is talking to a v3 server. You can also check the server version yourself: the dashboard footer shows it on every page.
+
+## Supported client requests
+
+The v4 server answers these legacy requests:
+
+| Request | What it does |
+|---|---|
+| `POST /ajax/loginapp` | Logs you in (multipart or urlencoded form) |
+| `GET /devices.php` | Lists your cameras as XML |
+| `GET /events/` | Lists events as an Atom-JSON feed |
+| `GET /media/request.php?id=` | Downloads a recording or serves a screenshot |
+| `GET /media/ptz.php` | Moves or stops a PTZ camera |
+
+Authenticate these requests with HTTP Basic (your username and password) or a bearer token from the web login.
+
+## Ticketed media URLs
+
+Event feeds hand out recording URLs with a short-lived ticket, for example:
+
+```
+/media/request.php?id=103&ticket=eyJhbGciOi...
+```
+
+The ticket is scoped to that one recording and expires after 15 minutes. It carries no password, so you can paste the URL into any player without leaking credentials. If a URL stops working, refresh the event list to get a fresh one.
+
+Native API clients mint their own tickets with `POST /api/v1/media/tickets` (`scope` of `media`, `live`, or `snapshot` plus the resource id). Event responses also carry a ready-to-play `playback_url`, device responses include `status` and `oldest_recording`, and `GET /api/v1/server` reports the same v4 discriminator for auto-detect. The web UI itself plays and downloads through these tickets — the login session never appears in a media URL.
+
+## Permissions your account needs
+
+Clients respect the same per-user flags as the web UI. Open **Users**, edit the account, and confirm:
+
+- **Remote access** lets the apps log in, list cameras, view live streams, and move PTZ cameras.
+- **Archived footage** additionally unlocks the event feed and recording playback.
+- Camera deny lists apply: cameras you cannot see in the web UI do not appear in the apps either.
+
+If the app logs in but shows no cameras, the account is missing remote access. If the event list is empty, it is missing archived-footage access.
+
+## Reverse proxy notes
+
+If you proxy Bluecherry behind your own nginx, forward `/devices.php`, `/events`, and `/media/` to the API (`127.0.0.1:4000`) alongside `/ajax/`, and pass the original host and scheme through:
+
+```
+location /events {
+    proxy_pass http://127.0.0.1:4000;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+```
+
+The packaged vhost already does this. The headers matter: the server builds the absolute feed and media URLs from them.

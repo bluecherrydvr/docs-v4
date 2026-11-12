@@ -1,0 +1,54 @@
+---
+title: "Install the server"
+description: "Install Bluecherry DVR v4 from the APT repo on Ubuntu or Debian."
+---
+
+Bluecherry v4 ships as the `bluecherry-v4` package from its own repo. It never
+arrives as an automatic upgrade: v3 systems keep tracking the v3 repo, and
+installing v4 explicitly replaces v3.
+
+## Supported releases
+
+Ubuntu 26.04 (resolute), 24.04 (noble), 22.04 (jammy), 20.04 (focal),
+Debian 13 (trixie) and Debian 12 (bookworm), 64-bit only.
+
+## Add the repo
+
+<Steps>
+  <Step title="Install the signing key">
+    ```bash
+    sudo curl -fsSL https://v4.bluecherrydvr.com/bluecherry-v4.gpg \
+      -o /usr/share/keyrings/bluecherry-v4.gpg
+    ```
+  </Step>
+  <Step title="Add the source">
+    Pick the line for your release (here Ubuntu 24.04; more lines are
+    published under `https://v4.bluecherrydvr.com/sources.list.d/`):
+
+    ```bash
+    echo "deb [signed-by=/usr/share/keyrings/bluecherry-v4.gpg] https://v4.bluecherrydvr.com noble main" \
+      | sudo tee /etc/apt/sources.list.d/bluecherry-v4.list
+    sudo apt-get update
+    ```
+  </Step>
+  <Step title="Install the package">
+    ```bash
+    sudo apt-get install bluecherry-v4
+    ```
+
+    The installer sets up the database, web server config and services. On a
+    machine that still has v3 installed, apt asks to remove `bluecherry`
+    first; your recordings and settings carry over.
+  </Step>
+  <Step title="Open the web UI">
+    Browse to `https://your-server/` and sign in. New installs include the
+    free tier: 4 primary streams, no key needed.
+  </Step>
+</Steps>
+
+## Moving from v3
+
+Back up first (`bluecherry` database dump plus `/etc/bluecherry.conf`), then
+install `bluecherry-v4` as above. The v3 package is removed by the package
+manager because the two conflict; the v4 installer upgrades the database
+schema in place and keeps a backup.
