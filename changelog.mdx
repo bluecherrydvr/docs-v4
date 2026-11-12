@@ -43,11 +43,16 @@ The v4 web interface replaces the legacy web UI. You log in at `/login` and mana
 - Opened over HTTPS on port 7001, live view could not connect and reloading the **Events** page showed an error. Fixed.
 - HLS live view in the web interface showed "Stream unavailable". Fixed.
 - Playing a recording in its first seconds returned a server error. It now tells the player to retry.
+- Recordings, event clips, detection clips, and MJPEG live view failed to play in a browser on another computer when you opened the web interface on its own port (Docker installs). Fixed.
+- Low latency live view stayed black when the grid showed two or more cameras. Fixed.
+- Live view froze, and recordings showed wrong lengths, after a camera restarted its clock in the middle of a stream. The recorder now carries on without a gap and logs "timestamps jumped".
+- HLS live view showed "Stream unavailable" in recent Chrome versions. It also retries now after a short network or decoder error.
 
 ### Security
 
 - The interactive API reference at `/api-docs` is off on installed servers. Set `BC_API_DOCS=1` for the web API service to turn it on.
 - `BC_API_BIND` limits which address the web API listens on.
+- The web interface no longer loads a video player script from a public CDN. Low latency live view now works on networks without internet access.
 
 ### Upgrade notes
 
