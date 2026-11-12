@@ -1,0 +1,80 @@
+---
+title: Event stream
+description: Receive detections and recorder events from your server the moment they happen.
+---
+
+The event stream pushes events to your script or integration as they happen, so you do not poll.
+It uses Server-Sent Events (SSE): one long-lived HTTP response that the server keeps writing to.
+
+## Connect
+
+Send a personal [API key](/users#api-keys) as a `Bearer` token.
+
+```bash
+curl -N -H "Authorization: Bearer bcv4_..." \
+  http://your-server:4000/api/v1/events/stream
+```
+
+You need access to recordings (admin or backup access), and you only receive events for cameras you are allowed to access.
+
+The stream opens with a `hello` event that carries the server's ID. A comment line arrives every 20 seconds to keep the connection alive.
+
+## Events
+
+| Event | Sent when |
+| --- | --- |
+| `sighting.started` | AI detection first sees a person, vehicle, or animal on a camera |
+| `sighting.ended` | That label has not been seen on the camera for 10 seconds |
+| `camera_event.started` | The recorder logs an event, such as motion |
+| `camera_event.ended` | The recording for that event closes |
+
+Each event is one JSON object:
+
+```json
+{
+  "type": "sighting.started",
+  "time": 1794464794962,
+  "id": 10,
+  "deviceId": 2,
+  "category": "animal",
+  "label": "dog",
+  "firstSeen": 1794464794,
+  "lastSeen": 1794464794,
+  "frames": 1,
+  "peakCount": 1,
+  "maxConfidence": 0.5,
+  "box": { "x": 0.05, "y": 0.34, "w": 0.2, "h": 0.3 }
+}
+```
+
+`time` is when the server sent the event, in milliseconds. Other times are in seconds.
+Sighting events need the [AI detection](/ai-detection) service. Recorder events arrive within about 2 seconds.
+
+A `camera_event` carries `id`, `deviceId`, `trigger` (such as `motion` or `person`), `startedAt`, `length` in seconds, and `mediaId` for the recording.
+
+## Filter the stream
+
+| Parameter | Meaning |
+| --- | --- |
+| `types` | Comma-separated event names or prefixes. `sighting` matches both sighting events. |
+| `deviceId` | Only this camera |
+| `category` | Only sightings of `person`, `vehicle`, or `animal` |
+
+```bash
+curl -N -H "Authorization: Bearer bcv4_..." \
+  "http://your-server:4000/api/v1/events/stream?types=sighting.started&category=person"
+```
+
+## Reconnect without missing events
+
+Every event has an ID. When your connection drops, reconnect and send the last ID you received in the `Last-Event-ID` header. The server replays what you missed. SSE client libraries do this for you.
+
+The server keeps the last 1,000 events. If your ID is older than that, or the web API restarted, the stream opens with a `reset` event instead. Read the current state from `GET /api/v1/ai/detections` and `GET /api/v1/events`, then carry on with the stream.
+
+Do the same when you first connect: the stream only carries what happens from then on, so a sighting already in progress shows up as an `ended` event with no `started`.
+
+## Limits
+
+- You can hold 8 streams open at once. Past that the server answers `429`.
+- A stream opened with a login session, not an API key, closes after at most 15 minutes. Use an API key for anything long-running.
+- If your access to a camera or to recordings is removed, the stream reflects it within a minute.

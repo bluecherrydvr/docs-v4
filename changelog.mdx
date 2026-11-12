@@ -14,6 +14,11 @@ The v4 web interface replaces the legacy web UI. You log in at `/login` and mana
 - Detections are stored as sightings — one entry per camera and label while it stays in view — and you read them from `GET /api/v1/ai/detections`.
 - See [AI detection](/ai-detection) for setup and limits.
 
+### Event stream
+
+- `GET /api/v1/events/stream` pushes AI sightings and recorder events to scripts and integrations as they happen, over Server-Sent Events. You filter by event type, camera, and category, and reconnect without missing events.
+- See [Event stream](/event-stream).
+
 ### Sign-in security
 
 - Each server now creates its own secret for signing sessions the first time the API starts. You are signed out once when you upgrade from an earlier v4 preview.

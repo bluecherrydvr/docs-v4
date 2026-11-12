@@ -41,7 +41,8 @@
       {
         "group": "Clients",
         "pages": [
-          "clients"
+          "clients",
+          "event-stream"
         ]
       },
       {
