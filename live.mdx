@@ -31,6 +31,10 @@ Use the method dropdown in the toolbar to switch how tiles stream: **Low latency
 
 Your choice applies to your browser immediately. Administrators also save it as the default for everyone.
 
+**Low latency** plays every camera in every browser. Watching a camera this way does not open another connection to the camera, however many people watch: the picture comes from the recorder. If a camera drops and comes back, the tile resumes by itself.
+
+**HLS** depends on what your browser can decode. Cameras that send H.265 video play over HLS only in browsers with H.265 support (Safari, and Chrome or Edge on computers with H.265 hardware decoding). When HLS cannot play a camera, that tile switches to Low latency by itself and says so when you hover over it.
+
 All three methods work without internet access. The video players are part of the web interface, and your browser loads nothing from outside your server.
 
 ## Control a PTZ camera

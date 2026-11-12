@@ -104,6 +104,7 @@ getent group render
 - The `app` and `ai` services share one volume. The AI service puts its control socket there, and the web API writes the list of cameras to analyze there. No network port is involved.
 - The `ai` service connects to your cameras directly, so the container needs to reach them on your network.
 - The `discovery` service uses your host's network. Docker's own networks do not carry the announcements that discovery relies on, so the web API cannot announce itself from inside one.
+- The same service finds cameras for you. When you search for cameras in the web interface, the search runs from the `discovery` service, because the `app` service cannot reach your cameras' announcements either. If a search finds nothing, check that the `discovery` service is running.
 
 ## Check that everything is running
 

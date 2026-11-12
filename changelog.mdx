@@ -25,6 +25,10 @@ The v4 web interface replaces the legacy web UI. You log in at `/login` and mana
 - The server reports its version in Docker installs, and `docker/.env` can point at published images instead of a local build.
 - Administrators get a **Storage** warning in the header when a full disk keeps less than a day of recordings. The server no longer deletes a recording that is still being written.
 - Low latency live view is noticeably sharper.
+- Camera search now works in Docker installs. Before, it found nothing because the server's container could not hear cameras announce themselves.
+- Low latency live view takes its picture from the recorder. Your camera sees one connection no matter how many people watch, and a tile recovers by itself after the camera drops.
+- A live tile that cannot play over HLS (usually an H.265 camera) switches to Low latency instead of staying black.
+- Recordings interrupted by a restart no longer stay marked **In Progress**.
 - Playback links from the API are correct behind a reverse proxy. Set `BC_PUBLIC_URL` if your proxy does not pass the original host.
 - Live view in the web interface follows the ports you set in `docker/.env`. Before, it only worked on the default ports.
 
