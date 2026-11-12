@@ -15,6 +15,19 @@ The v4 web interface replaces the legacy web UI. You log in at `/login` and mana
 - You choose which cameras are analyzed, and how often, from **Choose cameras** on the AI badge. Changes apply at once.
 - See [AI detection](/ai-detection) for setup and limits.
 
+### Home Assistant
+
+- A Home Assistant integration shows your cameras, detections, recorder events, recordings, and server health, and lets you automate on them. See [Home Assistant](/home-assistant).
+- The recorder accepts a personal API key in place of a password on live streams, so players and integrations get a credential you can revoke.
+- The server announces itself on your local network, so Home Assistant and other clients can find it without an address.
+- `GET /api/v1/summary` returns cameras, system load, storage, and AI status in one request.
+- Snapshot and recording downloads accept API keys.
+
+### Fixes
+
+- Fresh installs could not sign in: the web API read its database settings too late. Fixed.
+- The installer no longer writes database passwords to the install log.
+
 ### Event stream
 
 - `GET /api/v1/events/stream` pushes AI sightings and recorder events to scripts and integrations as they happen, over Server-Sent Events. You filter by event type, camera, and category, and reconnect without missing events.

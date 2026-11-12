@@ -1,0 +1,114 @@
+---
+title: Home Assistant
+description: See your cameras, detections, and recordings in Home Assistant, and automate on them.
+---
+
+The Bluecherry integration for Home Assistant gives you live cameras, person, vehicle, and animal detection, recorder events, recordings, and server health inside Home Assistant.
+
+Detections and events are pushed to Home Assistant as they happen. Nothing goes through a cloud service.
+
+<Note>
+The integration is a preview. It needs Bluecherry v4 and Home Assistant 2026.7 or newer.
+</Note>
+
+## What you get
+
+| In Home Assistant | From Bluecherry |
+| --- | --- |
+| A camera per Bluecherry camera | Low-latency live video and snapshots |
+| **Person / Vehicle / Animal detected** sensors | [AI detection](/ai-detection), within about a second |
+| An event per camera | Motion and every other recorder trigger |
+| A **Recording** sensor per camera | Whether the camera is recording now |
+| Recordings in the media browser | Event recordings by camera and day |
+| System sensors | CPU, memory, storage, cameras recording, AI throughput |
+| Actions | Move PTZ cameras, recall presets, start a recording |
+
+## Before you start
+
+- Home Assistant must reach your server on port **4000** (the API) and port **7002** (live video).
+- For detection sensors, [AI detection](/ai-detection) must be running, with analysis turned on for the cameras you want.
+
+## Create an API key
+
+<Steps>
+  <Step title="Open your profile">
+    In the Bluecherry web interface, open the user menu at the bottom of the sidebar and click **Account**.
+  </Step>
+  <Step title="Create the key">
+    Under **API keys**, name the key `Home Assistant` and click **Create key**.
+  </Step>
+  <Step title="Copy it">
+    Copy the key. It starts with `bcv4_` and is shown once.
+  </Step>
+</Steps>
+
+The key acts as the user who created it.
+
+| Key from | Home Assistant gets |
+| --- | --- |
+| An administrator | Everything, including system sensors and the **Start recording** action |
+| A user with backup access | Cameras, detections, events, and recordings |
+| Any other user | Live cameras and their recording state |
+
+Cameras that user cannot see do not appear in Home Assistant.
+
+<Tip>
+Create a separate Bluecherry user for Home Assistant. You can then revoke its key without affecting your own login.
+</Tip>
+
+## Install the integration
+
+Install **Bluecherry DVR** from HACS as a custom repository, or copy the `custom_components/bluecherry` folder into your Home Assistant `config/custom_components` folder. Restart Home Assistant.
+
+The integration's own README has the full reference: every entity, the actions, automation and dashboard examples, and troubleshooting.
+
+## Add your server
+
+Home Assistant finds Bluecherry servers on your network by itself.
+
+<Steps>
+  <Step title="Open Devices & services">
+    In Home Assistant, go to **Settings**, then **Devices & services**.
+  </Step>
+  <Step title="Add the server">
+    If a **Bluecherry** card is listed under **Discovered**, click **Add**. Otherwise click **Add integration**, pick **Bluecherry DVR**, and enter your server's address.
+  </Step>
+  <Step title="Paste the API key">
+    Paste the `bcv4_` key and submit.
+  </Step>
+</Steps>
+
+Your cameras appear as devices. Detection sensors appear for each camera that has analysis turned on.
+
+## Use the same key for live video elsewhere
+
+The recorder accepts an API key in place of a password on its live streams. Use any username.
+
+```text
+rtsp://bluecherry:bcv4_...@your-server:7002/live/3
+```
+
+This works in VLC, `ffmpeg`, and other players. The key honors the same camera restrictions as its user, and revoking it cuts the stream off.
+
+## How your server is found
+
+The API announces itself on your local network as `_bluecherry._tcp`. Discovery does not cross routers or VLANs, and it does not leave a Docker bridge network. In those cases, add the server by address.
+
+| Setting | Meaning |
+| --- | --- |
+| `BC_MDNS=0` | Turn the announcement off |
+| `BC_MDNS_PORT` | Port to announce when a proxy fronts the API |
+| `BC_MDNS_SCHEME` | `https` when the proxy serves HTTPS |
+| `BC_PUBLIC_RTSP_PORT` | Live video port to tell clients when it is not 7002 |
+
+Set these in the environment of the web API service.
+
+## Fix common problems
+
+**Home Assistant cannot reach the server.** Open `http://your-server:4000/health` from a browser on the same network. It should answer `{"status":"ok"}`. In Docker installs, check that port 4000 is published.
+
+**A camera shows a still picture but live view never starts.** Home Assistant must reach port 7002 on the server. The key's user also needs remote access in Bluecherry, unless they are an administrator.
+
+**No detection sensors.** Turn analysis on for the camera: **AI** badge, then **Choose cameras**. The key's user needs backup access.
+
+**Detection sensors show "unavailable".** The AI detection service is not running. The sensors do not show "clear" when nothing is watching.

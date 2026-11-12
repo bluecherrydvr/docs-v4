@@ -42,6 +42,7 @@
         "group": "Clients",
         "pages": [
           "clients",
+          "home-assistant",
           "event-stream"
         ]
       },
