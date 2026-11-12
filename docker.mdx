@@ -18,6 +18,8 @@ Your recordings, database, and server identity live on Docker volumes. Rebuildin
 
 You need Docker with the Compose plugin, and a copy of the Bluecherry source.
 
+The images are built on Ubuntu 24.04 LTS. Your host can run any Linux that Docker supports.
+
 ## Start the server
 
 <Steps>
@@ -60,7 +62,20 @@ BC_RTSP_PORT=7102
 BC_HLS_PORT=7103
 ```
 
-Clients such as Home Assistant ask the server which live video port to use, so they follow a changed port without extra setup.
+The web interface and clients such as Home Assistant ask the server which ports to use, so they follow a changed port without extra setup.
+
+All four ports are plain HTTP or RTSP. Keep them inside your network. To reach the server from outside, use a VPN or put your own HTTPS reverse proxy in front of it; do not forward these ports from the internet.
+
+Live view in the web interface connects from your browser straight to the web API port and the HLS port, so your browser needs to reach those two as well as the web interface port.
+
+## Settings
+
+Set these in the `environment` section of the `app` service in `docker/docker-compose.yml`.
+
+| Setting | Meaning |
+| --- | --- |
+| `BC_API_DOCS=1` | Serve the interactive API reference at `/api-docs` on the web API port. Off by default. |
+| `BC_AI_RETENTION_DAYS` | How long detections are kept. Default 30. |
 
 ## Add AI detection
 

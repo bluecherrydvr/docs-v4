@@ -7,7 +7,7 @@ AI detection finds people, vehicles, and animals in your camera streams.
 It runs in its own service, `bluecherry-ai`, next to the recorder.
 
 <Note>
-AI detection is a preview in v4. You start the service by hand today, and it is not yet in the installers. Rules, zones, and alerts on detections come later.
+AI detection is a preview in v4. It ships with the Docker install. Rules, zones, and alerts on detections come later.
 </Note>
 
 ## How it works
@@ -36,17 +36,24 @@ On the CPU, one inference takes about 40 ms on a 12-thread processor. That is en
 
 ## Start the service
 
-Build the service from the `bluecherry-ai` directory of the source tree with OpenVINO installed, and fetch the model once with `models/download.sh`.
+<Tabs>
+  <Tab title="Docker">
+    Turn on the `ai` profile. See [Install with Docker](/docker#add-ai-detection).
+  </Tab>
+  <Tab title="From source">
+    Build the service from the `bluecherry-ai` directory of the source tree with OpenVINO installed, and fetch the model once with `models/download.sh`. Start it with the camera list file the web API maintains:
 
-Start it with the camera list file the web API maintains:
+    ```bash
+    bluecherry-ai \
+      -m models/yolox-tiny/yolox_tiny.xml \
+      -c /var/lib/bluecherry/ai/cameras.conf
+    ```
 
-```bash
-bluecherry-ai \
-  -m models/yolox-tiny/yolox_tiny.xml \
-  -c /var/lib/bluecherry/ai/cameras.conf
-```
+    Run the service as the same user as the web API.
+  </Tab>
+</Tabs>
 
-Run the service as the same user as the web API. You do not edit the list file: you choose cameras in the web interface, and the API rewrites the file and tells the service to reload.
+You do not edit the camera list file: you choose cameras in the web interface, and the API rewrites the file and tells the service to reload.
 
 | Option | Meaning |
 | --- | --- |
@@ -95,6 +102,16 @@ Click the badge to see the accelerator in use, how many cameras are connected, t
 
 If the service is not installed, the badge is hidden.
 
+## Review detections
+
+Open **Detections** in the sidebar to see what was detected, newest first. The list refreshes every 10 seconds.
+
+- Filter by camera or by type (people, vehicles, animals).
+- Select a row to play the recording from the moment the sighting starts.
+- If the camera was not recording at that moment, there is no video to play. Detection watches a camera whether or not it is recording.
+
+You need access to recordings (admin or backup access) to open the page.
+
 ## Read detections from the API
 
 The API stores detections as **sightings**: one entry per camera and label for as long as it stays in view. A person who walks through for 20 seconds is one sighting, not 100 rows. A sighting ends after 10 seconds without that label.
@@ -115,6 +132,8 @@ Each sighting has the camera, category, label, first and last seen times, the hi
 
 You need access to recordings (admin or backup access) to read sightings, and you only see cameras you are allowed to access.
 Sightings are kept for 30 days.
+
+`GET /api/v1/ai/detections/{id}/playback` returns the recording that covers a sighting, with a `playback_url` and the offset in seconds where the sighting starts. It returns 404 when nothing was recording.
 
 `GET /api/v1/ai/status` returns what the badge shows and is open to every signed-in user.
 
