@@ -52,3 +52,31 @@ Back up first (`bluecherry` database dump plus `/etc/bluecherry.conf`), then
 install `bluecherry-v4` as above. The v3 package is removed by the package
 manager because the two conflict; the v4 installer upgrades the database
 schema in place and keeps a backup.
+
+## Go back to v3
+
+The v4 installer keeps a copy of your v3 database in `/var/lib/bluecherry/backups/`, named `bluecherry-db-before-v4-<date>.sql.gz`. Recordings stay where they are in both directions. Anything you changed while on v4 (new cameras, users, settings) is not carried back.
+
+<Steps>
+  <Step title="Remove v4">
+    ```bash
+    sudo systemctl stop bluecherry bluecherry-webapi bluecherry-web
+    sudo apt-get remove bluecherry-v4
+    ```
+
+    Use `remove`, not `purge`, so your configuration file stays.
+  </Step>
+  <Step title="Restore the v3 database">
+    ```bash
+    sudo mysql -e "DROP DATABASE bluecherry; CREATE DATABASE bluecherry"
+    zcat /var/lib/bluecherry/backups/bluecherry-db-before-v4-*.sql.gz | sudo mysql bluecherry
+    ```
+  </Step>
+  <Step title="Install v3 again">
+    ```bash
+    sudo apt-get update
+    sudo apt-get install bluecherry
+    ```
+  </Step>
+</Steps>
+
