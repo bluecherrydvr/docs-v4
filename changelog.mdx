@@ -7,6 +7,32 @@ description: What is new in Bluecherry DVR v4.
 
 The v4 web interface replaces the legacy web UI. You log in at `/login` and manage your DVR from a new dashboard. You manage your own profile at `/profile`, including your display name, email, and password.
 
+### AI detection (preview)
+
+- The optional `bluecherry-ai` service detects people, vehicles, and animals on camera substreams, about 5 times a second per camera. It runs apart from the recorder, so a detection problem never costs you footage.
+- An **AI** badge in the header shows whether detection keeps up, which accelerator it uses, and each camera's rate. The badge stays hidden when the service is not installed.
+- Detections are stored as sightings — one entry per camera and label while it stays in view — and you read them from `GET /api/v1/ai/detections`.
+- See [AI detection](/ai-detection) for setup and limits.
+
+### Sign-in security
+
+- Each server now creates its own secret for signing sessions the first time the API starts. You are signed out once when you upgrade from an earlier v4 preview.
+- After 10 wrong passwords for one account from one address in 15 minutes, further attempts from that address wait until the window ends. This covers the web login, mobile app login, and API clients that send a username and password. A correct password clears the count.
+- A user who loses web access is signed out within 15 minutes instead of staying signed in for up to a week.
+
+### Stream and device security hardening
+
+- HLS and RTSP stream tokens now expire after 5 minutes, honor per-camera deny lists, and are SQL-injection safe. Video segments require the same authentication as playlists — guessing a segment URL no longer streams footage.
+- Camera login credentials in device responses are admin-only. Non-admin users see every other camera field but never the camera's own username or password.
+- Recording, live, and snapshot URLs carry short-lived single-resource tickets instead of your login session, and mobile apps receive ticket URLs that expire after 15 minutes.
+- The live grid warns you when you aim a PTZ camera over HLS: the picture lags live by seconds, so you switch to the **Low latency** method to aim accurately.
+- Stream logins now enforce remote access (admins always pass), and upgraded argon2 passwords work for direct camera-stream logins too — previously only legacy MD5 passwords did.
+
+### Evidence exports and camera health
+
+- You export any recording as an evidence bundle: an unaltered stream-copy clip plus a manifest, SHA-256 checksums, and a chain-of-custody sheet (text and PDF), zipped for handoff. The bundle records who exported it, when, and why.
+- You open **Camera health** from any camera's row menu to see 24-hour recording coverage, every gap of 5 minutes or more, and the last frame from before each gap went dark.
+
 ### Personal API keys
 
 You mint API keys for yourself on the profile page and use them from scripts and integrations.

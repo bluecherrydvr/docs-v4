@@ -13,6 +13,7 @@
       {
         "group": "Getting Started",
         "pages": [
+          "install",
           "index",
           "quickstart"
         ]
@@ -23,7 +24,8 @@
           "devices",
           "live",
           "recordings",
-          "events"
+          "events",
+          "ai-detection"
         ]
       },
       {
@@ -33,7 +35,13 @@
           "notifications",
           "system",
           "reports",
-          "licenses"
+          "licensing"
+        ]
+      },
+      {
+        "group": "Clients",
+        "pages": [
+          "clients"
         ]
       },
       {

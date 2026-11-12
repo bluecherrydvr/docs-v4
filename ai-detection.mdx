@@ -1,0 +1,102 @@
+---
+title: AI detection (preview)
+description: Detect people, vehicles, and animals on your cameras with the optional bluecherry-ai service.
+---
+
+AI detection finds people, vehicles, and animals in your camera streams.
+It runs in its own service, `bluecherry-ai`, next to the recorder.
+
+<Note>
+AI detection is a preview in v4. You start the service by hand today, and it is not yet in the installers. Rules, zones, and alerts on detections come later.
+</Note>
+
+## How it works
+
+The service connects to each camera's **substream**, not to the recorder.
+It checks about 5 frames per second per camera, whatever the camera's own frame rate is.
+
+Recording always comes first. If the AI service crashes, falls behind, or loses its GPU, you lose detections and nothing else: recording and live view carry on.
+
+Each detection has a label from the model, such as `car` or `dog`, and one of three categories:
+
+| Category | Labels |
+| --- | --- |
+| `person` | person |
+| `vehicle` | car, truck, bus, motorcycle, bicycle, train, boat |
+| `animal` | dog, cat, bird, horse, sheep, cow, bear, and other animals |
+
+Use the category, not the label, when you filter. The model has no label for deer, foxes, or raccoons, so it reports them as the closest animal it knows — a deer usually shows as `horse` or `cow`. The category is still `animal`.
+
+## What you need
+
+- A camera substream. Detection runs on the low-resolution stream; set one under **Devices**.
+- An Intel GPU for best results. Without one, detection runs on the CPU.
+
+On the CPU, one inference takes about 40 ms on a 12-thread processor. That is enough for about five cameras at 5 frames per second. Past that, each camera is checked a little less often.
+
+## Start the service
+
+Build the service from the `bluecherry-ai` directory of the source tree with OpenVINO installed, and fetch the model once with `models/download.sh`.
+
+Give each camera's device ID and substream URL with `-i`. Repeat `-i` for more cameras.
+
+```bash
+bluecherry-ai \
+  -m models/yolox-tiny/yolox_tiny.xml \
+  -i 3=rtsp://192.168.1.50/sub \
+  -i 4=rtsp://192.168.1.51/sub
+```
+
+| Option | Meaning |
+| --- | --- |
+| `-i ID=URL` | Camera to analyze: device ID and substream URL |
+| `-f FPS` | Checks per second per camera (default 5) |
+| `-d DEVICE` | `auto` (GPU, else CPU), `GPU`, `NPU`, or `CPU` |
+| `-m XML` | Model file |
+| `-u PATH` | Status socket (default `/var/run/bluecherry/bluecherry-ai.sock`) |
+
+Run the service as the same user as the web API. The API finds the socket on its own and starts storing detections within a second.
+
+If a camera drops, the service reconnects by itself, waiting from 1 second up to 30 seconds between tries.
+
+## Check detection status
+
+When the service is installed, an **AI** badge appears in the header of every page.
+
+- **Green** — detection keeps up with every camera.
+- **Amber** — detection is running behind. Each camera is checked less often. Recording is not affected.
+- **Red** — the service is installed but not responding.
+- **Gray** — the service runs but no camera is connected.
+
+Click the badge to see the accelerator in use, how many cameras are connected, the inference rate achieved against the rate requested, and each camera's own rate.
+
+If the service is not installed, the badge is hidden.
+
+## Read detections from the API
+
+The API stores detections as **sightings**: one entry per camera and label for as long as it stays in view. A person who walks through for 20 seconds is one sighting, not 100 rows. A sighting ends after 10 seconds without that label.
+
+```bash
+curl -H "Authorization: Bearer bcv4_..." \
+  "http://your-server:4000/api/v1/ai/detections?category=person&limit=20"
+```
+
+| Parameter | Meaning |
+| --- | --- |
+| `deviceId` | Only this camera |
+| `category` | `person`, `vehicle`, or `animal` |
+| `since`, `before` | Unix time in seconds, matched against when the sighting was last seen |
+| `limit` | 1 to 500 (default 100) |
+
+Each sighting has the camera, category, label, first and last seen times, the highest confidence, the most instances seen at once, and the box of the best detection as fractions of the frame.
+
+You need access to recordings (admin or backup access) to read sightings, and you only see cameras you are allowed to access.
+Sightings are kept for 30 days.
+
+`GET /api/v1/ai/status` returns what the badge shows and is open to every signed-in user.
+
+## Known limits
+
+- Small or distant objects are missed more often. The current model looks at a 416-pixel-wide picture, so a car far down a road at night may not register.
+- Cameras looking straight down, such as from a tall pole, detect poorly. The model learned from eye-level pictures.
+- Two people in view at once are one `person` sighting with a count of 2. Following each individual separately comes with tracking, in a later release.

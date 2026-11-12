@@ -63,6 +63,17 @@ Idle entries expire after 5 minutes.
 
 ![Active users list](images/users.png)
 
+## Sign-in protection
+
+Bluecherry slows down password guessing.
+After 10 wrong passwords for one account from the same address within 15 minutes, further attempts from that address are refused until the 15 minutes are up.
+The web login, mobile apps, and API clients that send a username and password share this limit.
+
+The limit is counted per address, so someone guessing from elsewhere cannot lock you out of your own account.
+A correct password clears the count. Restarting the web API also clears it.
+
+If you remove a user's web access, their session ends within 15 minutes. To end it at once, kick the session from **Active users**.
+
 ## Your profile
 
 Open the user menu at the bottom of the sidebar and click **Account**, or press ⌘K and jump to **Profile**.
