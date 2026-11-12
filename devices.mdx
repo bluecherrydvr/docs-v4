@@ -74,7 +74,7 @@ Disabled cameras stop recording and streaming.
 
 Open the row menu (**⋯**) on a camera and click **Trigger motion event** to inject a manual motion event into the running server.
 Use it to test recording, notifications, and event handling without waving at the camera.
-If the camera is not streaming, the page reports that no trigger processor is registered.
+The server only accepts a manual trigger while the camera's schedule is set to **Trigger** for the current hour and the camera is streaming. Otherwise the page tells you the recorder is not accepting triggers for this camera.
 If the server is down, the page tells you the trigger could not be delivered.
 
 ## Open the camera's web page
