@@ -19,6 +19,7 @@ The integration is a preview. It needs Bluecherry v4 and Home Assistant 2026.7 o
 | **Person / Vehicle / Animal detected** sensors | [AI detection](/ai-detection), within about a second |
 | An event per camera | Motion and every other recorder trigger |
 | A **Recording** sensor per camera | Whether the camera is recording now |
+| A **Problem** sensor per camera | On when the camera is offline or refuses its login. The `reason` attribute is `offline` or `login_refused`, and `since` is when it began. It ignores drops shorter than 2 minutes. |
 | Recordings in the media browser | Event recordings by camera and day |
 | System sensors | CPU, memory, storage, cameras recording, AI throughput |
 | Actions | Move PTZ cameras, recall presets, start a recording |

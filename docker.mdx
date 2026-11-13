@@ -77,6 +77,7 @@ Set these in the `environment` section of the `app` service in `docker/docker-co
 | `BC_API_DOCS=1` | Serve the interactive API reference at `/api-docs` on the web API port. Off by default. |
 | `BC_AI_RETENTION_DAYS` | How long detections are kept. Default 30. |
 | `BC_AI_TRIGGER=0` | Stop AI detections from starting recordings on cameras whose schedule is Trigger. On by default. Set it in `docker/.env`. |
+| `BC_HEALTH_ALERTS=0` | Turn off [system alerts](/notifications#system-alerts) for camera, recorder, and storage problems. On by default. Set it in `docker/.env`. |
 | `BC_PUBLIC_URL` | The address people reach the server on, such as `https://cameras.example.com`. Only needed behind your own reverse proxy when playback links point at the wrong address. Set it in `docker/.env`. |
 | `BC_IMAGE`, `BC_AI_IMAGE` | Use published images instead of building from source. Set them in `docker/.env`. |
 

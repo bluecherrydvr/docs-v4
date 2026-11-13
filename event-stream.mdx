@@ -27,6 +27,8 @@ The stream opens with a `hello` event that carries the server's ID. A comment li
 | `sighting.ended` | That label has not been seen on the camera for 10 seconds |
 | `camera_event.started` | The recorder logs an event, such as motion |
 | `camera_event.ended` | The recording for that event closes |
+| `health.problem` | A camera is offline, refuses its login, or keeps dropping; the recorder stopped; or storage runs short |
+| `health.recovered` | That camera or the recorder is back |
 
 Each event is one JSON object:
 
@@ -51,6 +53,8 @@ Each event is one JSON object:
 Sighting events need the [AI detection](/ai-detection) service. Recorder events arrive within about 2 seconds.
 
 A `camera_event` carries `id`, `deviceId`, `trigger` (such as `motion` or `person`), `startedAt`, `length` in seconds, and `mediaId` for the recording.
+
+A `health` event for a camera carries `deviceId`, `deviceName`, and `reason` (`offline`, `login_refused`, or `unstable`). `health.problem` adds `since`; `health.recovered` adds `downSeconds`. Recorder and storage events have no `deviceId`. See [System alerts](/notifications#system-alerts) for when they are sent.
 
 ## Filter the stream
 

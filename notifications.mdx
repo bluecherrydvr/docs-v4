@@ -1,11 +1,43 @@
 ---
 title: Notifications
-description: Set up email rules, webhooks, and mail server settings for motion alerts.
+description: Set up motion email rules, webhooks, mail server settings, and system alerts for camera and server problems.
 ---
 
 Open **Notifications** in the sidebar to manage alerts. This page holds **Email rules**, **Webhooks**, and **Mail server** settings.
 
 You need an administrator account to manage notifications. Other accounts are rejected.
+
+## System alerts
+
+The server watches its own health and tells you when something needs attention. You do not set up rules for this.
+
+| Problem | Reported after | Message says |
+| --- | --- | --- |
+| A camera refuses the login | The first refusal | The username or password is wrong; edit the camera |
+| A camera is offline | 2 minutes without video | How long it has been down |
+| A camera keeps dropping | 4 drops in an hour | One message, not one per drop |
+| The server stops recording | 2 minutes | No camera is being recorded |
+| Storage runs short | When the **Storage** warning appears | How many hours of recordings are kept |
+
+For each problem you get:
+
+- one message when it is confirmed,
+- a reminder once a day while it lasts,
+- one message when it clears, saying how long it lasted.
+
+A camera that drops and returns within 2 minutes sends nothing. Cameras that fail together arrive in one message. Disabling a camera ends its alerts without a "back online" message.
+
+### Where alerts go
+
+- **Web interface.** A red badge in the header lists cameras that are offline or refusing the login. Click it for the cause and a link to **Devices**.
+- **Email.** Every administrator with an email address gets system alerts, through the mail server set on this page. To stop them for yourself, open your **Profile** and clear **System alerts**.
+- **Webhooks.** Camera problems fire `device_state`; recorder and storage problems fire `system_state`. See [Webhook payloads](#webhook-payloads).
+- **Home Assistant.** Each camera has a **Problem** sensor. See [Home Assistant](/home-assistant).
+- **Event stream.** `health.problem` and `health.recovered`. See [Event stream](/event-stream).
+
+System alerts are separate from email rules. Email rules decide who hears about motion; they do not affect system alerts.
+
+To turn system alerts off for the whole server, set `BC_HEALTH_ALERTS=0` for the web API. In Docker, put it in `docker/.env`.
 
 ## Manage email rules
 
@@ -39,9 +71,27 @@ The **New webhook** dialog posts a JSON event payload to your URL.
 
 Enter a **Label** of up to 50 characters. Enter the destination **URL**, which must start with `http://` or `https://`.
 
-Tick event types under **Events (none selected = all)**. You can choose `motion_event`, `device_state`, and `solo`. Tick cameras under **Cameras (none selected = all)**.
+Tick event types under **Events (none selected = all)**. You can choose `motion_event`, `device_state`, `system_state`, and `solo`. Tick cameras under **Cameras (none selected = all)**.
 
 Leave **Webhook enabled** ticked to activate the webhook immediately. Click **Create webhook** to save a new webhook, or **Save changes** to keep edits. Click **Cancel** to discard.
+
+## Webhook payloads
+
+Every payload has `event_name`, `event_datetime`, and `server_uuid`.
+
+`device_state` is sent per camera:
+
+| Field | Meaning |
+| --- | --- |
+| `device_id`, `device_name` | The camera |
+| `state` | `OFFLINE`, `LOGIN REFUSED`, `UNSTABLE`, or `BACK ONLINE` |
+| `reason` | `offline`, `login_refused`, `unstable`, or `recovered` |
+| `since` | When the problem began |
+| `reminder` | `true` on the daily reminder |
+| `down_seconds`, `was` | On `BACK ONLINE`: how long it lasted and what it was |
+| `drops` | On `UNSTABLE`: drops in the last hour |
+
+`system_state` covers the server. Its `state` is `recorder_down`, `recorder_recovered`, `short_retention`, or `no_room`, and `message` holds a one-line description.
 
 ## Test-fire a webhook
 
