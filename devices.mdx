@@ -51,6 +51,24 @@ Cameras that are already added show an **added** badge and cannot be selected ag
 If a camera fails, the dialog tells you why: **ONVIF unreachable**, **No credential worked**, or **No usable stream URL**.
 Cameras without ONVIF never appear in the scan; click **Add manually** to enter one by hand.
 
+## Read a camera's status
+
+The **Status** pill on each row shows what the recorder sees. It refreshes every 15 seconds.
+
+| Status | Meaning | What to do |
+| --- | --- | --- |
+| **Enabled** | Video is arriving. | Nothing. |
+| **Connecting** | The server is opening the camera. | Wait a few seconds. |
+| **Offline** | The server cannot get video. | Check the address, port, stream path, and network. |
+| **Login refused** | The camera rejected the username or password. | Edit the camera and correct them. |
+| **Disabled** | You turned the camera off. | Enable it when you want it back. |
+
+Adding a camera does not test its login, so watch the pill for a few seconds after you add one.
+
+When a camera refuses the login, the server waits before it tries again: 1 minute, then 2, 4, 8, and then every 15 minutes. Many cameras lock an account after several wrong passwords, and this keeps the server from causing that. Saving a corrected username or password makes the server try again at once.
+
+The API returns the same status as `status` on each device: `OK`, `starting`, `offline`, `login_refused`, or `disabled`.
+
 ## Check a connection
 
 Click **Check connection** on a camera row to probe its web and MJPEG URLs.

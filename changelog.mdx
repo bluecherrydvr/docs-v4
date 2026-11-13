@@ -32,6 +32,12 @@ The v4 web interface replaces the legacy web UI. You log in at `/login` and mana
 - Playback links from the API are correct behind a reverse proxy. Set `BC_PUBLIC_URL` if your proxy does not pass the original host.
 - Live view in the web interface follows the ports you set in `docker/.env`. Before, it only worked on the default ports.
 
+### Cameras
+
+- The **Status** pill on the Devices page now shows what the recorder sees: **Enabled**, **Connecting**, **Offline**, or **Login refused**. Before, every enabled camera showed as enabled even when its password was wrong. See [Read a camera's status](/devices#read-a-cameras-status).
+- When a camera refuses the login, the server now waits between tries, from 1 minute up to 15. Before, it retried every few seconds, which could lock the account on the camera.
+- AI detection waits the same way when a camera refuses its login.
+
 ### Home Assistant
 
 - A Home Assistant integration shows your cameras, detections, recorder events, recordings, and server health, and lets you automate on them. See [Home Assistant](/home-assistant).
@@ -59,6 +65,7 @@ The v4 web interface replaces the legacy web UI. You log in at `/login` and mana
 
 ### Security
 
+- The recorder's local status report no longer includes camera passwords.
 - The interactive API reference at `/api-docs` is off on installed servers. Set `BC_API_DOCS=1` for the web API service to turn it on.
 - `BC_API_BIND` limits which address the web API listens on.
 - Signing in through the web interface's own port recorded every user as coming from the server itself. A client could also send a forged address to avoid the lockout after repeated wrong passwords. Both fixed.

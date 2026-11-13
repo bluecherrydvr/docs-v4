@@ -63,7 +63,7 @@ You do not edit the camera list file: you choose cameras in the web interface, a
 | `-u PATH` | Status socket (default `/var/run/bluecherry/bluecherry-ai.sock`) |
 | `-i ID=URL` | For testing: analyze one stream without the web API. Not combined with `-c`. |
 
-If a camera drops, the service reconnects by itself, waiting from 1 second up to 30 seconds between tries.
+If a camera drops, the service reconnects by itself, waiting from 1 second up to 30 seconds between tries. If the camera refuses the login, it waits from 1 minute up to 15 minutes instead, so it cannot lock the account on the camera.
 
 ## Choose which cameras are analyzed
 
