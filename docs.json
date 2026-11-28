@@ -9,9 +9,12 @@
   },
   "favicon": "/favicon.svg",
   "navigation": {
-    "pages": [
+    "tabs": [
       {
-        "group": "Getting Started",
+        "tab": "DVR v4",
+        "groups": [
+          {
+            "group": "Getting Started",
         "pages": [
           "install",
           "docker",
@@ -51,6 +54,8 @@
         "group": "Release Notes",
         "pages": [
           "changelog"
+        ]
+      }
         ]
       }
     ]
