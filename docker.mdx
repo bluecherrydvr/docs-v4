@@ -16,37 +16,199 @@ Your recordings, database, and server identity live on Docker volumes. Rebuildin
 
 ## Before you start
 
-You need Docker with the Compose plugin, a copy of the Bluecherry source, and about 15 GB of free disk for the first build. The images are built on Ubuntu 24.04 LTS. Your host can run any Linux that Docker supports.
+You need Docker with the Compose plugin on any Linux that Docker supports, plus about 3 GB of free disk for the images. You do not need the Bluecherry source: the install pulls published images.
 
 ## Start the server
 
 <Steps>
+  <Step title="Create a folder with two files">
+    Make a folder for the install (for example `~/bluecherry`) and save the two files below into it: `compose.yml`, then `.env`.
+
+    <Accordion title="compose.yml — save as-is">
+      ```yaml
+      # Bluecherry DVR v4. Run from the folder holding this file:
+      #   docker compose up -d
+      # With AI detection (person / vehicle / animal):
+      #   docker compose --profile ai up -d
+      #
+      # Services
+      #   db         MariaDB. Only the app talks to it.
+      #   app        Recorder (bc-server), web API and web UI.
+      #   discovery  Announces the server on your LAN so Home Assistant and
+      #              the apps can find it. Uses the host network because
+      #              multicast cannot leave a Docker bridge network.
+      #   ai         Optional detection service (profile "ai"). Reads camera
+      #              substreams itself and talks to the API over a shared
+      #              volume.
+      #
+      # Identity (license fingerprint, signing secrets), recordings and the
+      # database live on volumes, so updating images never re-fingerprints
+      # licensing or drops data.
+      name: bluecherry
+
+      services:
+        db:
+          image: mariadb:10.11
+          restart: unless-stopped
+          # Only root is seeded here; the app entrypoint creates the
+          # bluecherry database and user itself (pre-creating them breaks
+          # its installer).
+          environment:
+            MARIADB_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD in .env}
+          volumes:
+            - bc-mysql:/var/lib/mysql
+          healthcheck:
+            test: ["CMD", "healthcheck.sh", "--connect"]
+            interval: 5s
+            timeout: 3s
+            retries: 20
+
+        app:
+          image: ${BC_IMAGE:-bluecherrydvr/bluecherry-v4:4.0.0-rc1}
+          restart: unless-stopped
+          depends_on:
+            db:
+              condition: service_healthy
+          environment:
+            MYSQL_HOST: db
+            MYSQL_PORT: 3306
+            MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD in .env}
+            BC_DBNAME: ${BC_DBNAME:-bluecherry}
+            BC_DBUSER: ${BC_DBUSER:-bluecherry}
+            BC_DBPASS: ${BC_DBPASS:?set BC_DBPASS in .env}
+            BC_USERHOST: "%"
+            # The API cannot announce itself from a bridge network; the
+            # discovery service below does it from the host network.
+            BC_MDNS: "0"
+            # Ports as published on the host. The web interface and Home
+            # Assistant ask the API for them, so remapping a port in .env
+            # is all it takes.
+            BC_PUBLIC_API_PORT: ${BC_API_PORT:-4000}
+            BC_PUBLIC_RTSP_PORT: ${BC_RTSP_PORT:-7002}
+            BC_PUBLIC_HLS_PORT: ${BC_HLS_PORT:-7003}
+            # Only behind your own reverse proxy that does not forward the
+            # original host: the address browsers and apps reach the server
+            # on.
+            BC_PUBLIC_URL: ${BC_PUBLIC_URL:-}
+            # 0 stops AI detections from starting recordings on cameras
+            # whose schedule is Trigger.
+            BC_AI_TRIGGER: ${BC_AI_TRIGGER:-1}
+            BC_HEALTH_ALERTS: ${BC_HEALTH_ALERTS:-1}
+            # Lets the discovery service below run camera discovery for the
+            # API (multicast cannot leave this bridge network). Both
+            # services must get the same value; it is never sent over the
+            # network as is.
+            BC_SIDECAR_SECRET: ${BC_DBPASS:?set BC_DBPASS in .env}
+            # Volume shared with the ai service. The API treats detection
+            # as "not installed" until the AI service has created its
+            # socket here.
+            BC_AI_DIR: /run/bluecherry-ai
+          ports:
+            - "${BC_UI_PORT:-3100}:3100"     # web UI
+            - "${BC_API_PORT:-4000}:4000"    # web API (+ live relay)
+            - "${BC_RTSP_PORT:-7002}:7002"   # live video (RTSP)
+            - "${BC_HLS_PORT:-7003}:7003"    # live video (HLS)
+          volumes:
+            - bc-data:/var/lib/bluecherry
+            - bc-recordings:/var/lib/bluecherry/recordings
+            - bc-ai:/run/bluecherry-ai
+          healthcheck:
+            test: ["CMD", "curl", "-fsS", "http://127.0.0.1:4000/health"]
+            interval: 10s
+            timeout: 5s
+            retries: 12
+            start_period: 40s
+          # VAAPI hardware encode; uncomment when the host has /dev/dri.
+          #devices:
+          #  - /dev/dri:/dev/dri
+
+        discovery:
+          image: ${BC_IMAGE:-bluecherrydvr/bluecherry-v4:4.0.0-rc1}
+          restart: unless-stopped
+          depends_on:
+            - app
+          network_mode: host
+          user: "65534:65534"   # nobody: it only sends multicast packets and calls the API
+          entrypoint: ["node", "/usr/share/bluecherry/modern-web/api/dist/src/mdnsAdvertise.js"]
+          environment:
+            BC_DISCOVERY_URL: http://127.0.0.1:${BC_API_PORT:-4000}
+            BC_MDNS_PORT: ${BC_API_PORT:-4000}
+            BC_SIDECAR_SECRET: ${BC_DBPASS:?set BC_DBPASS in .env}
+
+        ai:
+          profiles: ["ai"]
+          image: ${BC_AI_IMAGE:-bluecherrydvr/bluecherry-v4-ai:4.0.0-rc1}
+          restart: unless-stopped
+          depends_on:
+            - app
+          volumes:
+            - bc-ai:/run/bluecherry-ai
+          # Intel GPU inference: uncomment when the host has /dev/dri.
+          # Without it detection runs on the CPU (about five cameras at 5
+          # checks a second on a modern desktop CPU).
+          #devices:
+          #  - /dev/dri:/dev/dri
+          #group_add:
+          #  - "993"   # the host's "render" group id: getent group render
+
+      volumes:
+        bc-mysql:
+        bc-data:
+        bc-recordings:
+        bc-ai:
+      ```
+    </Accordion>
+  </Step>
   <Step title="Set two passwords">
-    Copy the example settings file and open the copy.
-
-    ```bash
-    cp docker/.env.example docker/.env
-    ```
-
-    Set `MYSQL_ROOT_PASSWORD` and `BC_DBPASS` to two long random values. You do not need to remember them. Use letters, numbers, and punctuation such as `+/=!#%-`, with no quotes, backslashes, or spaces. For example:
+    Save this as `.env` in the same folder, with two long random values. You do not need to remember them. Use letters, numbers, and punctuation such as `+/=!#%-`, with no quotes, backslashes, or spaces. For example:
 
     ```bash
     openssl rand -hex 24
     ```
-  </Step>
-  <Step title="Build and start">
+
     ```bash
-    docker compose -f docker/docker-compose.yml up -d --build
+    MYSQL_ROOT_PASSWORD=paste-first-value-here
+    BC_DBPASS=paste-second-value-here
+
+    # Host ports. Change one if it is already in use on this machine.
+    #BC_UI_PORT=3100
+    #BC_API_PORT=4000
+    #BC_RTSP_PORT=7002
+    #BC_HLS_PORT=7003
+
+    # Start the AI detection service too (same as --profile ai).
+    #COMPOSE_PROFILES=ai
+
+    # Behind your own HTTPS reverse proxy that does not pass
+    # X-Forwarded-Host: the address people reach the server on. Playback
+    # links are built from it.
+    #BC_PUBLIC_URL=https://cameras.example.com
+
+    # Set to 0 to stop AI detections from starting recordings on cameras
+    # whose schedule is Trigger.
+    #BC_AI_TRIGGER=1
+
+    # Email, webhook, and Home Assistant alerts when a camera goes offline
+    # or refuses its login, the recorder stops, or storage runs short. On
+    # by default; set to 0 to turn them off.
+    #BC_HEALTH_ALERTS=1
+    ```
+  </Step>
+  <Step title="Pull and start">
+    From that folder:
+
+    ```bash
+    docker compose up -d
     ```
 
-    The first build compiles the recorder from source and takes 10 to 20 minutes on a typical machine. Later builds reuse the cache and take a few minutes. If the build fails partway, run the same command again: it resumes where it stopped.
+    The first start downloads about 3 GB of images, then creates the database by itself.
   </Step>
   <Step title="Wait for healthy">
     ```bash
-    docker compose -f docker/docker-compose.yml ps
+    docker compose ps
     ```
 
-    Wait until `app` and `db` both show `healthy`. The `app` service creates the database on its first start, which takes under a minute after the build.
+    Wait until `app` and `db` both show `healthy`, usually under two minutes.
   </Step>
   <Step title="Sign in">
     Open `http://your-server:3100` and sign in as `Admin` with the password `bluecherry`.
@@ -102,7 +264,7 @@ From here, take the [Quickstart](/quickstart) tour, tune motion detection and sc
 | 7002 | Live video (RTSP) |
 | 7003 | Live video (HLS) |
 
-If a port is already in use on your machine, change it in `docker/.env`:
+If a port is already in use on your machine, change it in `.env`:
 
 ```bash
 BC_UI_PORT=3200
@@ -119,30 +281,30 @@ Live view in the web interface connects from your browser straight to the web AP
 
 ## Settings
 
-Set these in the `environment` section of the `app` service in `docker/docker-compose.yml`.
+Set these in the `environment` section of the `app` service in `compose.yml`.
 
 | Setting | Meaning |
 | --- | --- |
 | `BC_API_DOCS=1` | Serve the interactive API reference at `/api-docs` on the web API port. Off by default. |
 | `BC_AI_RETENTION_DAYS` | How long detections are kept. Default 30. |
-| `BC_AI_TRIGGER=0` | Stop AI detections from starting recordings on cameras whose schedule is Trigger. On by default. Set it in `docker/.env`. |
-| `BC_HEALTH_ALERTS=0` | Turn off [system alerts](/notifications#system-alerts) for camera, recorder, and storage problems. On by default. Set it in `docker/.env`. |
-| `BC_PUBLIC_URL` | The address people reach the server on, such as `https://cameras.example.com`. Only needed behind your own reverse proxy when playback links point at the wrong address. Set it in `docker/.env`. |
-| `BC_IMAGE`, `BC_AI_IMAGE` | Use published images instead of building from source. Set them in `docker/.env`. |
+| `BC_AI_TRIGGER=0` | Stop AI detections from starting recordings on cameras whose schedule is Trigger. On by default. Set it in `.env`. |
+| `BC_HEALTH_ALERTS=0` | Turn off [system alerts](/notifications#system-alerts) for camera, recorder, and storage problems. On by default. Set it in `.env`. |
+| `BC_PUBLIC_URL` | The address people reach the server on, such as `https://cameras.example.com`. Only needed behind your own reverse proxy when playback links point at the wrong address. Set it in `.env`. |
+| `BC_IMAGE`, `BC_AI_IMAGE` | Pin other image tags than the release in `compose.yml`. Set them in `.env`. |
 
 ## Add AI detection
 
 Start the `ai` service along with the rest:
 
 ```bash
-docker compose -f docker/docker-compose.yml --profile ai up -d --build
+docker compose --profile ai up -d
 ```
 
-To keep it on across restarts, add `COMPOSE_PROFILES=ai` to `docker/.env`. The service needs a 64-bit x86 CPU with media instructions; if it keeps restarting on a virtual machine, see [The AI container keeps restarting](#the-ai-container-keeps-restarting).
+To keep it on across restarts, add `COMPOSE_PROFILES=ai` to `.env`. The service needs a 64-bit x86 CPU with media instructions; if it keeps restarting on a virtual machine, see [The AI container keeps restarting](#the-ai-container-keeps-restarting).
 
 When the service is running, an **AI** badge appears in the header of the web interface. Click it and choose **Choose cameras** to pick which cameras are analyzed. See [AI detection](/ai-detection).
 
-Detection runs on the CPU unless you pass an Intel GPU into the container. To use the GPU, uncomment the `devices` and `group_add` lines under the `ai` service in `docker/docker-compose.yml`. Set `group_add` to your host's `render` group ID:
+Detection runs on the CPU unless you pass an Intel GPU into the container. To use the GPU, uncomment the `devices` and `group_add` lines under the `ai` service in `compose.yml`. Set `group_add` to your host's `render` group ID:
 
 ```bash
 getent group render
@@ -159,7 +321,7 @@ getent group render
 ## Check that everything is running
 
 ```bash
-docker compose -f docker/docker-compose.yml ps
+docker compose ps
 ```
 
 `app` shows `healthy` once the web API answers. Then check each piece:
@@ -167,55 +329,49 @@ docker compose -f docker/docker-compose.yml ps
 | Check | Command | Expect |
 | --- | --- | --- |
 | Web API | `curl http://localhost:4000/health` | `{"status":"ok"}` |
-| Discovery | `docker compose -f docker/docker-compose.yml logs discovery` | A line starting `[mdns] advertising Bluecherry` |
-| AI | `docker compose -f docker/docker-compose.yml logs ai` | `status socket ready` |
+| Discovery | `docker compose logs discovery` | A line starting `[mdns] advertising Bluecherry` |
+| AI | `docker compose logs ai` | `status socket ready` |
 
 If discovery keeps logging `waiting for the API`, the web API is not reachable on the published port. Check `BC_API_PORT`.
 
 ## Read the logs
 
 ```bash
-docker compose -f docker/docker-compose.yml logs app
-docker compose -f docker/docker-compose.yml exec app tail -n 50 /var/log/bluecherry/bc-server.log
-docker compose -f docker/docker-compose.yml exec app tail -n 50 /var/log/bluecherry/webapi.log
+docker compose logs app
+docker compose exec app tail -n 50 /var/log/bluecherry/bc-server.log
+docker compose exec app tail -n 50 /var/log/bluecherry/webapi.log
 ```
 
 To check the three programs inside `app` (recorder, web API, web interface):
 
 ```bash
-docker compose -f docker/docker-compose.yml exec app supervisorctl status
+docker compose exec app supervisorctl status
 ```
 
 ## Troubleshooting
 
-### The build fails or the disk fills up
+### The download fails or the disk fills up
 
-The first build downloads several gigabytes (system packages, Node modules, the database image) and needs about 15 GB of free disk. If the build stops with a download or disk error, free some space and run the build command again: it resumes from the cache.
-
-After a successful build you can reclaim the build cache, which is several gigabytes you only need while building:
-
-```bash
-docker builder prune
-```
+The first start downloads about 3 GB of images. If it stops with a download or disk error, free some space and run `docker compose up -d` again: it resumes where it stopped.
 
 ### The app container exits with a password error
 
-If the container log says a password `must not contain quotes, backslashes, or whitespace`, edit that value in `docker/.env` to letters, numbers, and punctuation such as `+/=!#%-`, then start again:
+If the container log says a password `must not contain quotes, backslashes, or whitespace`, edit that value in `.env` to letters, numbers, and punctuation such as `+/=!#%-`, then start again:
 
 ```bash
-docker compose -f docker/docker-compose.yml up -d
+docker compose up -d
 ```
 
 If you changed `BC_DBPASS` after the database was already created, the stored user still has the old password. On a fresh install with nothing to keep, reset everything and start over (this deletes the database and recordings):
 
 ```bash
-docker compose -f docker/docker-compose.yml down -v
-docker compose -f docker/docker-compose.yml up -d --build
+docker compose down -v
+docker compose up -d
 ```
 
 ### The app container never becomes healthy
 
-Read its log. `mysql never came up` means the database did not start: check that `MYSQL_ROOT_PASSWORD` in `docker/.env` matches between the `db` and `app` services (both read the same file, so this only breaks if you edited the file while the stack was running — restart with `up -d`). Database connection errors naming the `bluecherry` user mean `BC_DBPASS` changed after creation; see above.
+Read its log. `mysql never came up` means the database did not start: check that `MYSQL_ROOT_PASSWORD` in `.env` matches between the `db` and `app` services (both read the same file, so this only breaks if you edited the file while the stack was running — restart with `up -d`). Database connection errors naming the `bluecherry` user mean `BC_DBPASS` changed after creation; see above.
 
 ### Camera stays offline
 
@@ -223,13 +379,13 @@ Work through these in order:
 
 1. Wait a full two minutes after adding the camera. The recorder first tries the camera over UDP and falls back to TCP by itself when UDP packets cannot get through, which is normal for Docker installs because the container sits behind Docker's network address translation. You can watch it happen:
    ```bash
-   docker compose -f docker/docker-compose.yml exec app grep "falling back to TCP" /var/log/bluecherry/bc-server.log
+   docker compose exec app grep "falling back to TCP" /var/log/bluecherry/bc-server.log
    ```
 2. Check the address. Use the camera's LAN address, never `localhost` or `127.0.0.1`, which point at the container itself. The port is usually `554`, and the stream path comes from the camera's own web interface or its manual.
 3. Check the login. A wrong camera username or password shows as a login problem on the **Devices** row. Many cameras lock the account after repeated bad logins, so fix the password and wait for the lockout to clear.
 4. Check reachability from inside the container:
    ```bash
-   docker compose -f docker/docker-compose.yml exec app timeout 5 bash -c "echo >/dev/tcp/CAMERA-IP/554" && echo reachable
+   docker compose exec app timeout 5 bash -c "echo >/dev/tcp/CAMERA-IP/554" && echo reachable
    ```
 
 ### Live view tiles stay black
@@ -254,7 +410,7 @@ Camera search runs from the `discovery` service, which must use your host's netw
 
 ### A storage warning appears with a fresh install
 
-The recordings volume shares your host's disk with everything else on it, including Docker images and build cache. The server counts the whole disk, so a nearly full host disk trips the warning even with few recordings. Reclaim build space with `docker builder prune` and unused images with `docker image prune`, or move recordings to their own disk.
+The recordings volume shares your host's disk with everything else on it, including Docker images. The server counts the whole disk, so a nearly full host disk trips the warning even with few recordings. Remove unused images with `docker image prune`, or move recordings to their own disk.
 
 ## Update
 
@@ -263,17 +419,19 @@ Your cameras, settings, license, and recordings live in Docker volumes. Updating
 <Steps>
   <Step title="Back up the database">
     ```bash
-    docker compose -f docker/docker-compose.yml exec db \
+    docker compose exec db \
       sh -c 'mariadb-dump -uroot -p"$MARIADB_ROOT_PASSWORD" --all-databases' > bluecherry-backup.sql
     ```
   </Step>
   <Step title="Get the new version and restart">
+    When a new release is announced, change the image tags in `compose.yml` to the new version (both `bluecherrydvr/bluecherry-v4` and, if you use it, `bluecherrydvr/bluecherry-v4-ai`), then:
+
     ```bash
-    git pull
-    docker compose -f docker/docker-compose.yml up -d --build
+    docker compose pull
+    docker compose up -d
     ```
 
-    Building takes 10 to 20 minutes the first time. Recording stops only while the `app` service restarts, usually under a minute.
+    Recording stops only while the `app` service restarts, usually under a minute.
   </Step>
   <Step title="Check the version">
     Open **System** in the web interface. The version shown there matches the release you pulled.
@@ -293,12 +451,12 @@ Administrators see a **Storage** warning in the header when the disk is at its l
 - less than a day of recordings is kept, or
 - there are no finished recordings left to delete, which means other files are filling the disk.
 
-Docker images and build cache count toward the same disk when they share it with the recordings volume. After an update you can reclaim that space with `docker builder prune` and `docker image prune`.
+Docker images count toward the same disk when they share it with the recordings volume. After an update you can remove the old images with `docker image prune`.
 
 ## Remove everything
 
 This deletes your recordings and database.
 
 ```bash
-docker compose -f docker/docker-compose.yml down -v
+docker compose down -v
 ```
