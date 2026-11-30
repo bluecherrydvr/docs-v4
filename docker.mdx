@@ -22,7 +22,7 @@ You need Docker with the Compose plugin on any Linux that Docker supports, plus 
 
 <Steps>
   <Step title="Create a folder with two files">
-    Make a folder for the install (for example `~/bluecherry`) and save the two files below into it: `compose.yml`, then `.env`.
+    Make a folder for the install (for example `~/bluecherry`) and save the two files below into it: `compose.yml`, then `setup.sh`.
 
     <Accordion title="compose.yml — save as-is">
       ```yaml
@@ -158,9 +158,113 @@ You need Docker with the Compose plugin on any Linux that Docker supports, plus 
         bc-ai:
       ```
     </Accordion>
+
+    <Accordion title="setup.sh — save, then run it">
+      ```bash
+      #!/bin/bash
+      # Bluecherry DVR v4 Docker setup.
+      # Save this next to compose.yml (both are on the install guide page),
+      # then run: ./setup.sh
+      # Only a missing Docker or compose file stops the install; every other
+      # problem (CPU, memory, disk, ports) is a warning. `./setup.sh
+      # --check-only` runs the checks and writes .env without starting anything.
+      set -u
+
+      CHECK_ONLY=0
+      [ "${1:-}" = "--check-only" ] && CHECK_ONLY=1
+
+      warn() { echo "warning: $1" >&2; }
+      fail() { echo "error: $1" >&2; exit 1; }
+
+      # --- requirements (warn, don't fail) ---
+      [ "$(uname -m)" = x86_64 ] || warn "this machine is $(uname -m), but the images are built for x86_64."
+
+      if [ -r /proc/cpuinfo ]; then
+          grep -q avx2 /proc/cpuinfo || warn "no AVX2 in this CPU: recording and live view work, but AI detection cannot run here."
+      elif [ "$(uname)" = Darwin ]; then
+          sysctl -n machdep.cpu.leaf7_features 2>/dev/null | grep -q AVX2 || warn "no AVX2 in this CPU: recording and live view work, but AI detection cannot run here."
+      fi
+
+      if command -v free >/dev/null 2>&1; then
+          MEM_GB=$(free -g | sed -n '2s/^Mem: *\([0-9]*\).*/\1/p')
+          [ "${MEM_GB:-99}" -ge 4 ] 2>/dev/null || warn "only ${MEM_GB:-?} GB of RAM: 4 GB or more is recommended."
+      fi
+
+      FREE_GB=$(df -BG . 2>/dev/null | sed -n '2s/[^ ]* *[^ ]* *[^ ]* *\([0-9]*\)G.*/\1/p')
+      [ "${FREE_GB:-99}" -ge 10 ] 2>/dev/null || warn "only ${FREE_GB:-?} GB free here: the images need ~3 GB and recordings grow from there."
+
+      [ "$(uname)" = Linux ] || warn "not Linux: the server runs, but camera discovery needs Linux host networking."
+
+      # Our own running stack holds these ports on a re-run; only check them
+      # when nothing of ours is up.
+      if [ -z "$(docker compose ps --status running --format '{{.Name}}' 2>/dev/null | head -1)" ]; then
+          for port in 3100 4000 7002 7003; do
+              if (echo >/dev/tcp/127.0.0.1/$port) 2>/dev/null; then
+                  warn "port $port is already in use: remap it in .env (BC_UI_PORT/BC_API_PORT/BC_RTSP_PORT/BC_HLS_PORT)."
+              fi
+          done
+      fi
+
+      # --- hard requirements (fail) ---
+      command -v docker >/dev/null 2>&1 || fail "Docker is not installed. Install it first: https://docs.docker.com/get-docker/"
+      docker info >/dev/null 2>&1 || fail "Docker is installed but the daemon is not reachable. Start it (or add your user to the docker group and log back in)."
+      docker compose version >/dev/null 2>&1 || fail "the Docker Compose plugin is missing. Install it: https://docs.docker.com/compose/install/"
+      [ -f compose.yml ] || [ -f compose.yaml ] || [ -f docker-compose.yml ] || fail "no compose.yml in this folder. Save it from the install guide first."
+
+      # --- passwords ---
+      if [ -f .env ]; then
+          echo "keeping existing .env"
+      else
+          if command -v openssl >/dev/null 2>&1; then
+              ROOT_PW=$(openssl rand -hex 24); DB_PW=$(openssl rand -hex 24)
+          else
+              ROOT_PW=$(od -An -tx1 -N24 /dev/urandom | tr -d ' \n'); DB_PW=$(od -An -tx1 -N24 /dev/urandom | tr -d ' \n')
+          fi
+          printf 'MYSQL_ROOT_PASSWORD=%s\nBC_DBPASS=%s\n' "$ROOT_PW" "$DB_PW" > .env
+          chmod 600 .env
+          echo "wrote .env with generated passwords"
+      fi
+
+      [ "$CHECK_ONLY" = 1 ] && { echo "checks done, stack not started (--check-only)"; exit 0; }
+
+      # --- start ---
+      AI_PROFILE=""
+      if [ -t 0 ]; then
+          printf "Start AI detection too? [y/N] "; read -r ANSWER
+          case "$ANSWER" in [Yy]*) AI_PROFILE="--profile ai" ;; esac
+      fi
+
+      # shellcheck disable=SC2086
+      docker compose $AI_PROFILE up -d || fail "startup failed. Read the log: docker compose logs app"
+
+      echo "waiting for the stack to turn healthy..."
+      for _ in $(seq 1 36); do
+          if [ "$(docker inspect -f '{{.State.Health.Status}}' bluecherry-app-1 2>/dev/null)" = healthy ] \
+             && [ "$(docker inspect -f '{{.State.Health.Status}}' bluecherry-db-1 2>/dev/null)" = healthy ]; then
+              echo
+              echo "Bluecherry is up: http://$(hostname -f 2>/dev/null || hostname):3100"
+              echo "Sign in as Admin with password bluecherry, then change it on your Profile page."
+              exit 0
+          fi
+          sleep 5
+      done
+      warn "still not healthy after 3 minutes. Read the log: docker compose logs app"
+      exit 1
+      ```
+    </Accordion>
   </Step>
-  <Step title="Set two passwords">
-    Save this as `.env` in the same folder, with two long random values. You do not need to remember them. Use letters, numbers, and punctuation such as `+/=!#%-`, with no quotes, backslashes, or spaces. For example:
+  <Step title="Run setup">
+    From that folder:
+
+    ```bash
+    chmod +x setup.sh
+    ./setup.sh
+    ```
+
+    The script checks your machine (CPU, memory, disk, ports — problems are warnings, not failures), writes `.env` with generated passwords unless you already have one, asks whether to start AI detection, pulls the images, starts the stack, and waits until it is healthy. It prints your server address when done. Run `./setup.sh --check-only` to run just the checks without starting anything.
+  </Step>
+  <Step title="Manual setup (without the script)">
+    If you would rather do it by hand, save this as `.env` in the same folder instead of running the script, with two long random values. You do not need to remember them. Use letters, numbers, and punctuation such as `+/=!#%-`, with no quotes, backslashes, or spaces. For example:
 
     ```bash
     openssl rand -hex 24
@@ -193,22 +297,14 @@ You need Docker with the Compose plugin on any Linux that Docker supports, plus 
     # by default; set to 0 to turn them off.
     #BC_HEALTH_ALERTS=1
     ```
-  </Step>
-  <Step title="Pull and start">
-    From that folder:
+
+    Then start by hand:
 
     ```bash
     docker compose up -d
     ```
 
-    The first start downloads about 3 GB of images, then creates the database by itself.
-  </Step>
-  <Step title="Wait for healthy">
-    ```bash
-    docker compose ps
-    ```
-
-    Wait until `app` and `db` both show `healthy`, usually under two minutes.
+    The first start downloads about 3 GB of images, then creates the database by itself. Wait until `docker compose ps` shows `app` and `db` as `healthy`, usually under two minutes.
   </Step>
   <Step title="Sign in">
     Open `http://your-server:3100` and sign in as `Admin` with the password `bluecherry`.
